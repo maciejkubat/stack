@@ -1,18 +1,18 @@
-// US-4.4: hold to restart.
+// US-4.4: hold to restart (the same hold quits to the title, US-6.1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RESTART, PHYSICS } from '../src/config.js';
-import { createRestartHold, restartProgress, updateRestartHolds } from '../src/gameplay/restart.js';
+import { createHold, holdProgress, updateHolds } from '../src/gameplay/holdButton.js';
 
 const DT = 1 / PHYSICS.stepHz;
 const HOLD_STEPS = Math.round(RESTART.holdTime * PHYSICS.stepHz);
 
 /** Runs per-step button states ([p1, p2] booleans); returns the steps that fired. */
-function run(script, holds = [createRestartHold(), createRestartHold()]) {
+function run(script, holds = [createHold(), createHold()]) {
   const fired = [];
   script.forEach((held, step) => {
     const buttons = held.map((h) => ({ held: h }));
-    if (updateRestartHolds(holds, buttons, DT, RESTART.holdTime)) fired.push(step);
+    if (updateHolds(holds, buttons, DT, RESTART.holdTime)) fired.push(step);
   });
   return { fired, holds };
 }
@@ -50,10 +50,10 @@ test('both holding restarts once; the partner must let go too', () => {
 });
 
 test('progress fills from 0 to 1 while held, and empties when let go', () => {
-  const holds = [createRestartHold(), createRestartHold()];
+  const holds = [createHold(), createHold()];
   run(repeat(HOLD_STEPS / 2, [true, false]), holds);
-  assert.ok(Math.abs(restartProgress(holds[0], RESTART.holdTime) - 0.5) < 1e-9);
-  assert.equal(restartProgress(holds[1], RESTART.holdTime), 0);
+  assert.ok(Math.abs(holdProgress(holds[0], RESTART.holdTime) - 0.5) < 1e-9);
+  assert.equal(holdProgress(holds[1], RESTART.holdTime), 0);
   run([[false, false]], holds);
-  assert.equal(restartProgress(holds[0], RESTART.holdTime), 0);
+  assert.equal(holdProgress(holds[0], RESTART.holdTime), 0);
 });

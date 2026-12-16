@@ -78,6 +78,22 @@ export const JUMP = {
   carryJumpScale: 0.6,
 };
 
+// Stack wobble (US-2.4), described by how it should feel; the spring is
+// derived from these (wobbleParams in gameplay/wobble.js). Lean is measured
+// against the threshold: 1 falls off. test/wobble.test.js checks the targets
+// in docs/movement.md. Tune live in the browser console: `stack.WOBBLE.sensitivity = 0.03`.
+export const WOBBLE = {
+  period: 0.6, // s: one swing back and forth
+  damping: 0.25, // 0 swings forever, 1 doesn't swing; 0.25 dies away in about a second
+  // Lean per px/s of change in the bottom square's speed. A stop from the
+  // carrying speed leans about halfway (48%), a full reversal 89%.
+  sensitivity: 0.035,
+  warnAt: 0.7, // lean at which the warning cue comes on
+  cueHold: 0.4, // s the cue stays on after the lean drops back under warnAt
+  minWarning: 0.3, // s the cue must have been on before a lean can tip the square off
+  maxTilt: 20, // degrees drawn at the threshold
+};
+
 // Pull up (US-2.6): a square standing near the top edge of a wall, holding
 // down, lifts its partner up when the partner jumps against the wall below.
 export const PULL_UP = {
@@ -108,6 +124,12 @@ export const RESTART = {
   // A square whose top is this far below the bottom of the map has fallen
   // out of the level: it respawns at its last checkpoint, or the level resets.
   fallMargin: 32, // px
+};
+
+// Quitting to the title (US-6.1): hold pause this long in a level. Longer
+// than restart: it loses more.
+export const QUIT = {
+  holdTime: 1, // s
 };
 
 // Lobby (US-3.1): once both players have joined, the game starts after this

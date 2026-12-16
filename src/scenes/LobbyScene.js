@@ -11,8 +11,9 @@ const SLOT = { width: 300, height: 220, gap: 60, y: 150 };
 const SQUARE = { size: 64, y: 50, marker: 28 };
 
 // The lobby (US-3.1): two player slots; press any button on a gamepad or a
-// keyboard half to join, your restart button to leave. With both slots
-// filled, the game starts after a short countdown. Each slot shows its player's square in their color
+// keyboard half to join, your restart button to leave (with nobody in, it goes
+// back to the title, US-6.1). With both slots filled, the game starts after a
+// short countdown. Each slot shows its player's square in their color
 // with their marker: an outline while empty, filled in once someone joins.
 export class LobbyScene extends Phaser.Scene {
   constructor() {
@@ -23,20 +24,15 @@ export class LobbyScene extends Phaser.Scene {
     this.playerInput = this.registry.get('playerInput');
     this.palettes = this.registry.get('palettes');
 
-    // Debug / development: ?play skips the lobby with both players on the keyboard.
-    if (new URLSearchParams(window.location.search).has('play')) {
-      this.scene.start('GameScene');
-      return;
-    }
-
     this.lobby = new Lobby(this.playerInput);
     this.texts = [];
-    this.title = this.addText(VIEW.width / 2, 60, 'STACK', { fontSize: '40px' }).setOrigin(0.5, 0);
-    this.addText(VIEW.width / 2, 110, 'a game for two', {}).setOrigin(0.5, 0);
+    this.title = this.addText(VIEW.width / 2, 60, 'JOIN', { fontSize: '40px' }).setOrigin(0.5, 0);
+    this.addText(VIEW.width / 2, 110, 'two players, one stack', {}).setOrigin(0.5, 0);
     this.frames = this.add.graphics();
     this.squares = this.add.graphics();
     this.slots = [0, 1].map((i) => this.createSlot(i));
     this.hint = this.addText(VIEW.width / 2, SLOT.y + SLOT.height + 40, '', {}).setOrigin(0.5, 0);
+    this.backHint = this.addText(VIEW.width / 2, VIEW.height - 40, '', { fontSize: '12px' }).setOrigin(0.5, 0);
 
     this.applyPalette(this.palettes.current);
     const unsubscribe = this.palettes.onChange((p) => this.applyPalette(p));
@@ -108,6 +104,10 @@ export class LobbyScene extends Phaser.Scene {
       this.scene.start('GameScene');
       return;
     }
+    if (this.lobby.back) {
+      this.scene.start('TitleScene');
+      return;
+    }
 
     this.lobby.devices.forEach((device, i) => {
       const view = this.slots[i];
@@ -129,6 +129,9 @@ export class LobbyScene extends Phaser.Scene {
         : this.lobby.anyoneHolding
           ? 'both players in: let go of all buttons to start'
           : `starting in ${countdown.toFixed(1)}   (leave to cancel)`,
+    );
+    this.backHint.setText(
+      this.lobby.empty ? 'back to the title: R / Backspace / gamepad Back' : 'leave: R / Backspace / gamepad Back',
     );
     this.drawSquares();
   }

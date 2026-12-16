@@ -186,6 +186,59 @@ Browser checks in the running game, with real key presses unless noted:
 - **Lift (before the carrying jump was reduced):** a full carrying jump lifted the partner 80.04 px with a gap of 0 on all 68 steps.
 - **No coyote off an airborne partner** (presses injected on exact steps): player 1 pressing jump 3 steps into player 2's carrying jump just rode the 48 px hop.
 
+## Wobble (US-2.4)
+
+The top square leans when the square it stands on changes speed sharply, and falls off if the lean passes a threshold. The code is in `src/gameplay/wobble.js`, the settings in `WOBBLE` in `src/config.js`.
+
+### Rules
+
+- **The lean:** a damped spring, measured against the threshold: 1 falls off, 0.5 is halfway. Each step, the bottom square's change in speed kicks it. By inertia, the top tips back when the stack sets off and forward when it stops. The spring pulls it upright, and a wobble dies away in about a second. Changes in speed include stopping dead against a wall.
+- **Drawn as a tilt:** the physics boxes stay upright, and the tilt is only drawn. The top square is rotated about the bottom corner it leans over, up to 20° at the threshold (`maxTilt`), like a box tipping off its partner's edge.
+- **Warning:** past 70% (`warnAt`), the top square flashes between its color and the palette's exit color. The flash stays on until the lean has been back under 70% for 0.4 s (`cueHold`).
+- **Falling off:** past the threshold, the top square drops off its partner on the side it leans to, exactly like dropping off on purpose (sideways at 256 px/s relative to the partner, passing through it until clear). If a wall is on that side, it can't fall that way: it teeters at the edge and swings back.
+- **Fair:** a lean can only tip the square off once the warning has been showing for at least 0.3 s (`minWarning`). A swing that reaches the threshold sooner teeters at the edge and swings back. Without this rule, setting off and then reversing at the wrong moment dropped the partner after just 0.05 s of warning, with no chance to react.
+- **What it means in play:** ordinary driving never drops the partner. A start, a stop, a wall bump, a carrying hop, and even a full reversal or a stop-and-turn-back are all safe, though a reversal sets off the warning. Shaking back and forth in rhythm with the wobble knocks the top square off. Reversing every 0.2 to 0.43 s does it, after 2 to 4 reversals.
+- **Order:** each step, falls are decided first, for both players, before dropping off, pulling up and moving (`updatePlayers`).
+
+### Settings
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `period` | 0.6 s | One swing back and forth |
+| `damping` | 0.25 | 0 swings forever, 1 doesn't swing |
+| `sensitivity` | 0.035 | Lean per px/s of change in the bottom square's speed |
+| `warnAt` | 0.7 | Lean at which the warning starts |
+| `cueHold` | 0.4 s | How long the warning stays on after the lean drops back |
+| `minWarning` | 0.3 s | How long the warning must have shown before a fall |
+| `maxTilt` | 20° | Tilt drawn at the threshold |
+
+Tune live in the browser console, for example `stack.WOBBLE.sensitivity = 0.03`. The debug overlay shows the top square's lean (`top, lean 48%`, with `!` while warning).
+
+### Targets and measurements
+
+Measured in the real physics, carrying at 192 px/s (`test/wobble.test.js`, both orders of adding the squares):
+
+| Situation | Target | Measured peak lean | Falls? |
+|---|---|---|---|
+| Setting off | about 40% | 40% | no |
+| Stopping | about halfway | 48% | no |
+| Stopping from half speed | small | 24% | no |
+| Running into a wall | about halfway | 46% | no |
+| Carrying hop while walking | small | 40% (the start) | no |
+| Full reversal | warns, doesn't fall | 89% | no |
+| Stop, then turn back after any pause up to 40 steps | doesn't fall | 48% to 89% | no |
+| Shaking, reversing every 12 to 26 steps | falls, after a warning | over 100% | yes, after 0.32 to 0.53 s of warning |
+| Shaking faster (under 12 steps) or slower (over 26) | | under 100% | no |
+
+The tests also check that the square falls to the side it leans to and lands beside its partner, and that a wall on that side holds it on. Every fall in a sweep of shaking rhythms comes after at least 0.3 s of unbroken warning. A stop is upright again within 1.5 s. With no wobble settings, the stack never leans, as before. The level solutions run with wobble on, and their completion steps are unchanged.
+
+Browser checks, with real key presses (player 1 on player 2 in the sandbox):
+
+- Setting off right leaned the top square back 41%, drawn as a 7° tilt to the left about its bottom-left corner. Stopping against the sandbox's block leaned it forward 48% (9.6°), and it was upright again 1.6 s later.
+- Reversing peaked at 85% with the warning flashing between the exit color and player 1's yellow, 5 frames each, and didn't fall.
+- Shaking right and left every 0.3 s knocked player 1 off after 0.62 s of warning. It landed on the floor beside player 2.
+- With the square tilted at −5.9° and 15.7°, every pixel of the play area was a palette color.
+
 ## Dropping off (US-2.3)
 
 ### Rules
@@ -270,5 +323,4 @@ Invalid values (for example a negative time) are ignored with a console warning,
 
 ## Known limitations
 
-- **No wobble yet.** The top square rides perfectly still however sharply its partner starts, stops or turns. Wobbling and falling off is US-2.4 (P1).
-- **Not playtested.** The boost, carrying penalties and the no-coyote rule were chosen to keep the level-design steps above clean. Whether they feel good needs people playing; all of them can be tuned live (`stack.JUMP.partnerBoost`, `stack.JUMP.carryJumpScale`, `stack.MOVEMENT.carrySpeedScale`).
+- **Not playtested.** The boost, carrying penalties and the no-coyote rule were chosen to keep the level-design steps above clean. Whether they feel good needs people playing; all of them can be tuned live (`stack.JUMP.partnerBoost`, `stack.JUMP.carryJumpScale`, `stack.MOVEMENT.carrySpeedScale`). The same goes for the wobble (US-2.4, `stack.WOBBLE`): its targets are measured, but whether shaking feels like a fair risk needs people playing (T-2.4.5).

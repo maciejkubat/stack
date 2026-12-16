@@ -124,11 +124,40 @@ test('T-3.1.3: leaving does not instantly rejoin; a new press rejoins', () => {
 
 test('T-3.1.3: joining with the restart key does not immediately leave', () => {
   const { keyboard, lobby, frame } = setup();
+  tap(keyboard, frame, 'ArrowUp');
   keyboard.handleKeyDown('KeyR');
   frame();
   frame();
   frame();
-  assert.deepEqual(ids(lobby), ['keyboard:left', null]);
+  assert.deepEqual(ids(lobby), ['keyboard:right', 'keyboard:left']);
+  assert.equal(lobby.back, false);
+});
+
+test('US-6.1: with nobody in, the restart button goes back to the title (and does not join)', () => {
+  const { keyboard, lobby, frame } = setup();
+  tap(keyboard, frame, 'Backspace');
+  assert.deepEqual([ids(lobby), lobby.back], [[null, null], true]);
+  // The gamepad's Back too.
+  const pad = setup();
+  pad.pads[0] = fakePad([8]);
+  pad.frame();
+  assert.deepEqual([ids(pad.lobby), pad.lobby.back], [[null, null], true]);
+});
+
+test('US-6.1: backing out one step at a time: leave, then back to the title', () => {
+  const { keyboard, lobby, frame } = setup();
+  tap(keyboard, frame, 'KeyW');
+  tap(keyboard, frame, 'KeyR');
+  assert.deepEqual([ids(lobby), lobby.back], [[null, null], false], 'the first press leaves');
+  tap(keyboard, frame, 'KeyR');
+  assert.equal(lobby.back, true, 'the second goes back');
+});
+
+test("US-6.1: with someone in, another device's restart button joins rather than going back", () => {
+  const { keyboard, lobby, frame } = setup();
+  tap(keyboard, frame, 'KeyW');
+  tap(keyboard, frame, 'Backspace');
+  assert.deepEqual([ids(lobby), lobby.back], [['keyboard:left', 'keyboard:right'], false]);
 });
 
 test('T-3.1.3: the countdown starts only when both slots are filled, and the game starts after it', () => {
@@ -171,7 +200,9 @@ test('T-3.1.3: once started, the lobby no longer changes slots', () => {
 
 for (const [half, layout] of Object.entries(KEYBOARD_LAYOUTS)) {
   test(`T-3.2.2: any key of the ${half} keyboard half joins as that half`, () => {
-    for (const code of Object.values(layout.keys).flat()) {
+    // Except restart, which in an empty lobby goes back to the title (US-6.1).
+    const keys = Object.entries(layout.keys).filter(([action]) => action !== 'restart');
+    for (const code of keys.flatMap(([, codes]) => codes)) {
       const { keyboard, lobby, frame } = setup();
       keyboard.handleKeyDown(code);
       frame();

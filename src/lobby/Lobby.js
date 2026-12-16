@@ -2,6 +2,8 @@
 // the first free slot, a player's restart button leaves, and once both slots
 // are filled and nobody is holding a button, the game starts after a short
 // countdown (cancelled if anyone leaves, held while anyone holds a button).
+// With nobody in, the restart button goes back to the title (US-6.1): it backs
+// out one step at a time, leave and then back.
 //
 // Pure JS (no Phaser) so it can be unit tested in Node. Call update() once per
 // frame, right after input.poll().
@@ -19,11 +21,13 @@ export class Lobby {
     // Seconds left before the game starts; null when not counting down.
     this.countdown = null;
     this.started = false;
+    // Set when a player asks to go back to the title.
+    this.back = false;
   }
 
   /** @param {number} dt seconds since the last update */
   update(dt) {
-    if (this.started) return;
+    if (this.started || this.back) return;
     const { input } = this;
 
     const left = new Set();
@@ -42,6 +46,10 @@ export class Lobby {
     // for the now-free device and put it straight back in.
     for (const device of input.joinRequests()) {
       if (left.has(device.id)) continue;
+      if (this.empty && device.sample().restart) {
+        this.back = true;
+        return;
+      }
       const slot = input.slots.freeSlot();
       if (slot === -1) break;
       input.assign(slot, device);
@@ -66,6 +74,10 @@ export class Lobby {
   /** The device in each slot, or null. */
   get devices() {
     return this.input.slots.devices;
+  }
+
+  get empty() {
+    return this.input.slots.devices.every((d) => d === null);
   }
 
   get full() {

@@ -1,6 +1,6 @@
-# Stack: Input, Lobby and Keyboard Test
+# Stack: Input, Title, Lobby and Keyboard Test
 
-Devices and controls for US-7.2 (input), the lobby for US-3.1 (join the game), and the shared keyboard for US-3.2. The code is in `src/input/`, `src/lobby/Lobby.js` and `src/scenes/LobbyScene.js`.
+Devices and controls for US-7.2 (input), the title and scene flow for US-6.1, the lobby for US-3.1 (join the game), and the shared keyboard for US-3.2. The code is in `src/input/`, `src/lobby/` and `src/scenes/`.
 
 ## Controls
 
@@ -9,14 +9,28 @@ Devices and controls for US-7.2 (input), the lobby for US-3.1 (join the game), a
 | Move | A / D | ← / → | Left stick or d-pad |
 | Jump | W | ↑ | A (Cross) |
 | Down (drop off with jump) | S | ↓ | D-pad down or stick down |
-| Restart: hold 0.5 s (in the lobby: press to leave) | R | Backspace | Back / Select |
-| Pause | Esc | Enter | Start |
+| Restart: hold 0.5 s (in the lobby: press to leave, or with nobody in, to go back to the title) | R | Backspace | Back / Select |
+| Pause: hold 1 s in a level to quit to the title (the pause menu is US-6.2) | Esc | Enter | Start |
 
 Keys are bound by physical position (`KeyboardEvent.code`), so the halves stay in the same place on AZERTY and other layouts. The two halves share no keys. The names shown in the game come from `buttonNames` in `src/input/bindings.js`.
 
+## From launch to the first level (US-6.1)
+
+```
+title ──any button──▶ lobby ──both in, 1.5 s countdown──▶ levels ──last level done──▶ title
+  ▲                     │                                    │
+  └──R / Bksp / Back────┘ (with nobody in)                   └──hold Esc / Enter / Start 1 s──▶ title
+```
+
+- **Title** (`src/scenes/TitleScene.js`, rule in `src/lobby/Title.js`): the name, the two squares stacked, and one prompt, "press any button to start". Any button on any device starts, and **joins that device as player 1**, so the press isn't wasted. C changes the palette here too.
+- **Two presses to play:** player 1's press on the title, player 2's press to join in the lobby, and the countdown starts the first level with no further presses. The story allows three.
+- **Back from the lobby:** the restart button backs out one step at a time. With someone in, it makes them leave. With nobody in, it goes back to the title. With one player in, a second device's restart button joins as usual.
+- **Back from a level:** hold pause (Esc, Enter or Start) for 1 s (`QUIT.holdTime` in `src/config.js`). A panel at the top of the level fills in that player's color, and letting go early cancels it. It is longer than the restart hold because it loses more. After the last level, the game also goes back to the title. Going back to the title always empties both player slots, so the next pair starts fresh.
+- **No leaked presses:** a button held when arriving at the title (still holding pause after quitting) doesn't start the game until it is let go and pressed again.
+
 ## Lobby
 
-The game opens in the lobby. Its rules (`src/lobby/Lobby.js`):
+The lobby's rules (`src/lobby/Lobby.js`):
 
 - **Join:** any button on a free device (a gamepad, or either half of the keyboard) joins the first free slot. Slot 1 is player 1 (yellow in the default palette, circle marker) and slot 2 is player 2 (blue, triangle marker). Players are told apart by the marker as well as the color.
 - **Leave:** a player's restart button (R, Backspace, or Back) leaves their slot. The press used to leave can't also rejoin; a new press rejoins. Unplugging a controller frees its slot.
@@ -24,9 +38,13 @@ The game opens in the lobby. Its rules (`src/lobby/Lobby.js`):
 - **No leaked presses:** a button already held when a device joins only counts once it is released and pressed again (`ActionState.prime`). The lobby and the game share one input manager (`src/services.js`), so a button held across the start can't fire a jump either.
 - **Key test:** each filled slot shows which of that player's buttons are held right now (`held: D W S`). Use it to check a keyboard for ghosting (below).
 
-`?play` in the URL skips the lobby with both players on the keyboard, for development and automated browser checks.
+`?play` in the URL skips the title and lobby with both players on the keyboard, for development and automated browser checks. It skips them only once: quitting or finishing the run shows the title.
 
 ### Checks
+
+`test/title.test.js` covers the title: any button on any device starts and joins as player 1, and the start press doesn't leak into the lobby as a leave. It also counts presses from launch to the first level: two on the keyboard, two with gamepads or mixed, and at most three for every pair of starting keys. `test/lobby.test.js` covers going back: the restart button with nobody in (keyboard and gamepad), backing out one step at a time, and a second device's restart button joining with someone in.
+
+Browser check of the whole flow, with real key presses from launch: W on the title opened the lobby with the left half in, and ↑ joined player 2. 2 s later, with no more presses, the first level (Pits) was running. Holding Esc for 0.5 s showed the quit panel half full, letting go did nothing, and holding it 1.3 s went back to the title with both slots empty. The still-held Esc didn't start the game. Backspace on the title opened the lobby with the right half in, Backspace left, and Backspace again went back to the title. Finishing the last level showed "All levels complete!" and went back to the title 4 s later. Replaying the four levels' solutions in a row ended on the title, completing each level on exactly the same step as the Node simulation.
 
 `test/lobby.test.js`, `test/inputManager.test.js`, `test/markers.test.js` and `test/simultaneousKeys.test.js` cover joining (gamepad, either keyboard half with any of its keys, mixed, full lobby, holding a button), leaving (each device's button, no instant rejoin, joining with the leave key), unplugging, the countdown (starts only when full, cancelled by leaving, held while a button is held, starts over after a press), markers (two shapes, readable in every palette), and many simultaneous keys.
 
@@ -56,6 +74,8 @@ On each keyboard the game should work with (at least one laptop keyboard and one
 | A W + ← ↑ | Both players running left and jumping | A W | ← ↑ |
 | D S W + ← ↓ ↑ | Both players dropping off while moving | D W S | ← ↑ ↓ |
 | A D W + ← → ↑ | Turning while jumping (both) | A D W | ← → ↑ |
+
+Done by hand (T-3.2.4); no failing combinations were reported.
 
 3. Note any combination where a key is missing, with the keyboard model. If a combination fails, the options are to change one half's layout (for example to IJKL) or to recommend a gamepad for one player.
 

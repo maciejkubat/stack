@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
-import { HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, RESTART, VIEW } from '../config.js';
+import { HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, QUIT, RESTART, VIEW, WOBBLE } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
-import { createRestartHold, updateRestartHolds } from '../gameplay/restart.js';
+import { createHold, updateHolds } from '../gameplay/holdButton.js';
+import { createWobbleState, isWarning, wobbleParams } from '../gameplay/wobble.js';
+import { clearSlots } from '../lobby/Title.js';
 import { createCheckpointState, handleFalls, updateCheckpoints } from '../gameplay/respawn.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
@@ -25,7 +27,11 @@ import { TerrainView } from '../render/TerrainView.js';
 import { RopeView } from '../render/RopeView.js';
 import { MarkersView } from '../render/MarkersView.js';
 import { RestartView } from '../render/RestartView.js';
+import { QuitView } from '../render/QuitView.js';
 import { CameraRig } from '../render/CameraRig.js';
+
+// The wobble warning's flash: this long in each color.
+const FLASH_MS = 90;
 
 // Text color comes from the palette (see applyPalette).
 const TEXT_STYLE = { fontFamily: 'monospace', fontSize: '13px' };
@@ -63,6 +69,7 @@ export class GameScene extends Phaser.Scene {
         warn('Movement'),
       ),
       jump: liveDerived(JUMP, (s) => jumpParams(s, dt), warn('Jump')),
+      wobble: liveDerived(WOBBLE, wobbleParams, warn('Wobble')),
     };
 
     const jump = this.tuning.jump();
@@ -74,13 +81,17 @@ export class GameScene extends Phaser.Scene {
     this.dismountStates = [];
     this.pullStates = [];
     this.checkpointStates = [];
+    this.wobbleStates = [];
     this.squareViews = [];
     this.spawnPlayers();
 
     this.createInput();
     // Kept through resets, so holding on after a restart doesn't restart again.
-    this.restartHolds = this.playerInput.players.map(() => createRestartHold());
+    this.restartHolds = this.playerInput.players.map(() => createHold());
     this.restartView = new RestartView(this);
+    // Hold pause to quit to the title (US-6.1).
+    this.quitHolds = this.playerInput.players.map(() => createHold());
+    this.quitView = new QuitView(this, TEXT_STYLE);
 
     this.loop = new FixedStepLoop({
       stepMs: 1000 / PHYSICS.stepHz,
@@ -104,7 +115,7 @@ export class GameScene extends Phaser.Scene {
         .text(
           VIEW.width - 16,
           HUD.top / 2,
-          'move A D / ← →  jump W / ↑  drop off S+W / ↓+↑  pull up: hold S / ↓  restart: hold R / Bksp  debug `',
+          'move A D / ← →  jump W / ↑  drop off S+W / ↓+↑  pull up: hold S / ↓  restart: hold R / Bksp  quit: hold Esc / Enter',
           TEXT_STYLE,
         )
         .setOrigin(1, 0.5)
@@ -143,8 +154,9 @@ export class GameScene extends Phaser.Scene {
   // Click the label or press C to cycle palettes. The choice is remembered.
   createPaletteButton() {
     this.paletteButton = this.add
-      .text(16, HUD.top / 2, '', TEXT_STYLE)
-      .setOrigin(0, 0.5)
+      // In the bottom bar, at the right (the top bar is full of controls).
+      .text(VIEW.width - 16, VIEW.height - HUD.bottom / 2, '', TEXT_STYLE)
+      .setOrigin(1, 0.5)
       .setDepth(DEPTH.ui)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.palettes.next());
@@ -177,13 +189,15 @@ export class GameScene extends Phaser.Scene {
     this.inputDebug.record();
     // Deferred: resetting the loop inside its own step would corrupt it.
     const restartButtons = this.playerInput.players.map((p) => p.restart);
-    if (updateRestartHolds(this.restartHolds, restartButtons, dt, RESTART.holdTime)) this.pendingReset = true;
+    if (updateHolds(this.restartHolds, restartButtons, dt, RESTART.holdTime)) this.pendingReset = true;
+    const pauseButtons = this.playerInput.players.map((p) => p.pause);
+    if (updateHolds(this.quitHolds, pauseButtons, dt, QUIT.holdTime)) this.pendingQuit = true;
     const movement = this.tuning.movement().params;
     const jump = this.tuning.jump();
     this.world.gravity = jump.gravity;
     this.world.maxFallSpeed = jump.maxFallSpeed;
     const players = this.playerControls();
-    updatePlayers(players, this.world, movement, jump, dt);
+    updatePlayers(players, this.world, movement, jump, dt, PULL_UP, this.tuning.wobble());
     this.world.step(dt);
     // Checkpoints and falling out (US-4.4).
     if (updateCheckpoints(this.level, players)) this.markersView.setCheckpoints(this.checkpointStates);
@@ -199,6 +213,7 @@ export class GameScene extends Phaser.Scene {
       this.dismountStates.push(createDismountState());
       this.pullStates.push(createPullState());
       this.checkpointStates.push(createCheckpointState());
+      this.wobbleStates.push(createWobbleState());
       this.squareViews.push(new SquareView(this, body, this.palettes.current.players[i]));
     });
   }
@@ -211,6 +226,7 @@ export class GameScene extends Phaser.Scene {
     this.dismountStates = [];
     this.pullStates = [];
     this.checkpointStates = [];
+    this.wobbleStates = [];
     this.world.removeAllBodies();
     this.loop.reset();
     this.spawnPlayers();
@@ -221,7 +237,15 @@ export class GameScene extends Phaser.Scene {
   movementLines() {
     const signed = (v) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1).padStart(5)}`;
     const role = (b, i) =>
-      this.pullStates[i].active ? '  pulled up' : this.dismountStates[i].active ? '  dismounting' : isOnPartner(b) ? '  top' : isCarrying(b) ? '  bottom' : '';
+      this.pullStates[i].active
+        ? '  pulled up'
+        : this.dismountStates[i].active
+          ? '  dismounting'
+          : isOnPartner(b)
+            ? `  top, lean ${Math.round(this.wobbleStates[i].lean * 100)}%${isWarning(this.wobbleStates[i]) ? ' !' : ''}`
+            : isCarrying(b)
+              ? '  bottom'
+              : '';
     const lines = this.playerBodies.map(
       (b, i) =>
         `P${i + 1} x ${b.x.toFixed(1).padStart(6)} y ${b.y.toFixed(1).padStart(5)}` +
@@ -278,11 +302,12 @@ export class GameScene extends Phaser.Scene {
       dismountState: this.dismountStates[i],
       pullState: this.pullStates[i],
       checkpointState: this.checkpointStates[i],
+      wobbleState: this.wobbleStates[i],
     }));
   }
 
   // Both squares are in the exit (US-4.1): freeze, show a banner, then the
-  // next level. After the last level, start the run over.
+  // next level. After the last level, back to the title (US-6.1).
   completeLevel() {
     this.completed = true;
     const inRun = LEVEL_ORDER.includes(this.levelName);
@@ -291,11 +316,32 @@ export class GameScene extends Phaser.Scene {
       this.showBanner(`${this.level.name}: complete!`, `next: ${LEVEL_FILES[next]?.name ?? next}`);
       this.time.delayedCall(LEVEL_FLOW.completeDelay * 1000, () => this.scene.restart({ level: next }));
     } else {
-      this.showBanner('All levels complete!', 'Well played. Starting over...');
-      this.time.delayedCall(LEVEL_FLOW.allDoneDelay * 1000, () =>
-        this.scene.restart({ level: LEVEL_ORDER[0] }),
-      );
+      this.showBanner('All levels complete!', 'Well played. Back to the title...');
+      this.time.delayedCall(LEVEL_FLOW.allDoneDelay * 1000, () => this.quitToTitle());
     }
+  }
+
+  /**
+   * Draw the squares, a leaning top square tilted (US-2.4), flashing between
+   * its color and the exit color while the wobble warning is on.
+   * @param {number} alpha
+   * @param {number} time ms, for the flashing
+   */
+  renderSquares(alpha, time) {
+    const wobble = this.tuning.wobble();
+    const palette = this.palettes.current;
+    this.squareViews.forEach((view, i) => {
+      const state = this.wobbleStates[i];
+      view.render(alpha, state.lean * wobble.maxTilt);
+      const flash = isWarning(state) && Math.floor(time / FLASH_MS) % 2 === 1;
+      view.setColor(flash ? palette.exit : palette.players[i]);
+    });
+  }
+
+  /** Back to the title (US-6.1), with the player slots emptied for the next pair. */
+  quitToTitle() {
+    clearSlots(this.playerInput);
+    this.scene.start('TitleScene');
   }
 
   showBanner(title, subtitle) {
@@ -319,15 +365,21 @@ export class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (!this.level || this.completed) return;
     const { steps, alpha } = this.loop.advance(delta);
+    if (this.pendingQuit) {
+      this.pendingQuit = false;
+      this.quitToTitle();
+      return;
+    }
     if (this.pendingReset) {
       this.pendingReset = false;
       this.resetLevel();
     }
 
-    for (const view of this.squareViews) view.render(alpha);
+    this.renderSquares(alpha, time);
     this.ropeView.render(this.playerControls(), this.squareViews, this.palettes.current);
     this.restartView.render(this.restartHolds, this.squareViews, RESTART.holdTime, this.palettes.current);
-    this.cameraRig.update(this.squareViews.map((v) => v.rect), delta / 1000);
+    this.quitView.render(this.quitHolds, QUIT.holdTime, this.palettes.current, cssColor(this.palettes.current.text));
+    this.cameraRig.update(this.squareViews.map((v) => v.box), delta / 1000);
     this.markersView.placeLabel(this.cameraRig);
 
     this.playerLabels.forEach((label, i) => {

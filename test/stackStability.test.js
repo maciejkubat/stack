@@ -78,9 +78,11 @@ test('what is drawn: the two squares never show a gap or overlap, at any interpo
   const fakeScene = {
     add: {
       rectangle: () => {
-        const r = { x: 0, y: 0 };
+        const r = { x: 0, y: 0, angle: 0 };
         r.setOrigin = () => r;
         r.setDepth = () => r;
+        r.setPosition = (x, y) => Object.assign(r, { x, y });
+        r.setAngle = (angle) => Object.assign(r, { angle });
         return r;
       },
     },

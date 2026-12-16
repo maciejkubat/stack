@@ -28,18 +28,18 @@ export class RopeView {
 
   /**
    * @param {{ body: object, actions: object, pullState: object }[]} players
-   * @param {{ rect: { x: number, y: number } }[]} views the squares as drawn this frame
+   * @param {{ box: { x: number, y: number } }[]} views the squares as drawn this frame
    * @param {{ players: number[] }} palette
    */
   render(players, views, palette) {
     const g = this.graphics;
     g.clear();
     players.forEach((p, i) => {
-      const drawn = views[i].rect;
+      const drawn = views[i].box;
       g.fillStyle(palette.players[i]);
       const lifting = players.findIndex((o) => o.pullState.active && o.pullState.helper === p.body);
       if (lifting !== -1) {
-        this.drawLift(drawn, views[lifting].rect);
+        this.drawLift(drawn, views[lifting].box);
       } else if (p.actions.down.held) {
         for (const dir of [-1, 1]) {
           const edge = reachingEdge(p.body, dir, this.world, this.params);

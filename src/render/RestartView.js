@@ -1,5 +1,5 @@
 import { DEPTH } from './depth.js';
-import { restartProgress } from '../gameplay/restart.js';
+import { holdProgress } from '../gameplay/holdButton.js';
 
 // Hold-to-restart progress (US-4.4): while a player holds restart, a bar
 // above their square fills in their color; the level resets when it is full.
@@ -17,8 +17,8 @@ export class RestartView {
   }
 
   /**
-   * @param {ReturnType<typeof import('../gameplay/restart.js').createRestartHold>[]} holds
-   * @param {{ rect: { x: number, y: number, width: number } }[]} views the squares as drawn this frame
+   * @param {ReturnType<typeof import('../gameplay/holdButton.js').createHold>[]} holds
+   * @param {{ box: { x: number, y: number, width: number } }[]} views the squares as drawn this frame
    * @param {number} holdTime s
    * @param {{ players: number[] }} palette
    */
@@ -26,10 +26,10 @@ export class RestartView {
     const g = this.graphics;
     g.clear();
     holds.forEach((hold, i) => {
-      const progress = restartProgress(hold, holdTime);
+      const progress = holdProgress(hold, holdTime);
       const view = views[i];
       if (progress <= 0 || !view) return;
-      const { x, y, width } = view.rect;
+      const { x, y, width } = view.box;
       const top = y - GAP - BAR_H;
       g.fillStyle(palette.players[i]);
       g.fillRect(x, top, MARK_W, BAR_H);

@@ -54,7 +54,7 @@ The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Pits (`pits`), Lo
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
 - **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows a banner, "<level>: complete!" with the next level's name, and 1.5 s later the next level starts (`LEVEL_FLOW.completeDelay` in `src/config.js`).
-- **The end of the run:** after the last level the banner says "All levels complete!", and 4 s later the run starts over from the first level (`LEVEL_FLOW.allDoneDelay`). A level opened with `?level=` that isn't in the run is followed by the first level.
+- **The end of the run:** after the last level the banner says "All levels complete!", and 4 s later the game goes back to the title (`LEVEL_FLOW.allDoneDelay`, US-6.1). A level opened with `?level=` that isn't in the run is followed by the first level.
 
 Saving progress is T-4.3.5, and the full level-complete screen is US-6.3.
 

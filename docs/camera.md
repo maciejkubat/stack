@@ -6,9 +6,9 @@ The shared camera for US-5.3: one view that keeps both squares on screen. The fr
 
 | Part | Where | What |
 |---|---|---|
-| Top bar | y 0 to 28 | The palette button on the left, the controls on the right, in one line |
+| Top bar | y 0 to 28 | The controls, in one line (the debug overlay is still on `` ` ``) |
 | Level | y 28 to 512 (960 × 484 px) | Drawn by the world camera, which pans and zooms |
-| Bottom bar | y 512 to 540 | Each player's marker and device |
+| Bottom bar | y 512 to 540 | Each player's marker and device, and the palette button on the right |
 
 The level has the space between the bars to itself, so the hints never cover the level. Before, they were drawn over it and overlapped the terrain on Low Ceiling.
 

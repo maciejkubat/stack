@@ -3,12 +3,16 @@
 // state machine that reacts to the squares' positions, like players would.
 // It defines no tests; `node --test` loads every .js file under test/.
 import { simulatePair, TS } from './pairSim.js';
+import { WOBBLE } from '../src/config.js';
+import { wobbleParams } from '../src/gameplay/wobble.js';
 import { readLevelFile, loadLevelFile } from './levelFiles.js';
 
-/** Plays a level from its spawns with a per-step script. */
+/** Plays a level from its spawns with a per-step script, with the stack wobbling as in the game. */
 export function runLevel(name, script, steps = 900) {
   const level = loadLevelFile(name);
-  const { history } = simulatePair(readLevelFile(name).map, level.spawns, script, steps);
+  const { history } = simulatePair(readLevelFile(name).map, level.spawns, script, steps, undefined, {
+    wobble: wobbleParams(WOBBLE),
+  });
   return { level, history };
 }
 

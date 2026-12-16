@@ -7,6 +7,7 @@ import { ActionState, neutralSample } from '../src/input/actions.js';
 import { createDismountState } from '../src/gameplay/dismount.js';
 import { createPullState } from '../src/gameplay/pullUp.js';
 import { createCheckpointState } from '../src/gameplay/respawn.js';
+import { createWobbleState } from '../src/gameplay/wobble.js';
 import { createJumpState, jumpParams } from '../src/gameplay/jump.js';
 import { movementParams } from '../src/gameplay/movement.js';
 import { updatePlayers } from '../src/gameplay/players.js';
@@ -25,12 +26,13 @@ export const TS = PHYSICS.tileSize;
  *   returns one input per player for each step
  * @param {number} steps
  * @param {object} [jumpFeel] defaults to JUMP
- * @param {(step: number, ctx: { world, players }) => void} [afterStep] runs after each World.step, as the
- *   game does its checkpoint and fall checks
+ * @param {{ afterStep?: (step: number, ctx: { world, players }) => void, wobble?: object }} [options]
+ *   afterStep runs after each World.step, as the game does its checkpoint and fall checks; wobble
+ *   (wobbleParams) turns on stack wobble (US-2.4)
  * @returns {{ world, bodies, states, players, history: { x, y, vx, vy, onGround, groundBody, rider, groundWasPartner, dismounting, pulled }[][] }}
  *   history[step][player]; groundBody / rider are body indices, or null
  */
-export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, afterStep = null) {
+export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { afterStep = null, wobble = null } = {}) {
   const p = jumpParams(jumpFeel, DT);
   const m = movementParams(MOVEMENT);
   const world = new World({
@@ -46,6 +48,7 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, afte
     dismountState: createDismountState(),
     pullState: createPullState(),
     checkpointState: createCheckpointState(),
+    wobbleState: createWobbleState(),
   }));
   const history = [];
 
@@ -60,11 +63,11 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, afte
         down: Boolean(input.down),
       });
     });
-    updatePlayers(players, world, m, p, DT);
+    updatePlayers(players, world, m, p, DT, undefined, wobble);
     world.step(DT);
     if (afterStep) afterStep(i, { world, players });
     history.push(
-      players.map(({ body: b, jumpState, dismountState, pullState }) => ({
+      players.map(({ body: b, jumpState, dismountState, pullState, wobbleState }) => ({
         x: b.x,
         y: b.y,
         vx: b.vx,
@@ -75,6 +78,8 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, afte
         groundWasPartner: jumpState.groundWasPartner,
         dismounting: dismountState.active,
         pulled: pullState.active,
+        lean: wobbleState.lean,
+        warning: wobbleState.warning,
       })),
     );
   }

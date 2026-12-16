@@ -76,7 +76,7 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [x] T-3.2.1 Define two keyboard layouts (WASD side and arrow-keys side) with no shared keys.
 - [x] T-3.2.2 Allow joining a lobby slot with either keyboard half.
 - [x] T-3.2.3 Check that both players can hold keys at the same time without lost input (keyboard ghosting): software tested with every bound key held at once, and a live key test in the lobby for checking real keyboards.
-- [ ] T-3.2.4 Hands-on ghosting check on real keyboards (at least one laptop and one desktop keyboard), using the lobby key test and the combinations in docs/input.md.
+- [x] T-3.2.4 Hands-on ghosting check on real keyboards (at least one laptop and one desktop keyboard), using the lobby key test and the combinations in docs/input.md. (Done by the user, by hand.)
 
 ---
 
@@ -97,7 +97,7 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [x] T-4.1.2 Track which squares are inside, and win when both are.
 - [x] T-4.1.3 Render progress ("1 of 2") on the exit.
 
-Notes: done together with drawing the exit as a door and checkpoints as flags. Winning shows a banner and moves on to the next level in `LEVEL_ORDER` (the start of T-4.3.1); after the last level the run starts over.
+Notes: done together with drawing the exit as a door and checkpoints as flags. Winning shows a banner and moves on to the next level in `LEVEL_ORDER` (the start of T-4.3.1); after the last level the run starts over (since US-6.1: back to the title).
 
 ### US-4.4 Restart and checkpoints
 - [x] T-4.4.1 Instant level reset on restart.
@@ -115,9 +115,11 @@ Notes: restart is a 0.5 s hold; the reset itself happens within the frame (485 m
 Notes: zoom 0.6 to 1, padding around the pair, and a hard rule that both squares are always fully in view however the easing lags. The level is drawn between a top bar (hints) and a bottom bar (players), by its own camera; the UI has a fixed camera, so the hints no longer overlap the level. Levels are limited to 50 × 25 tiles (what fits at the minimum zoom) and validated. Multisampling is off so zoomed edges stay in the palette. Added the Big test level (50 × 25). See docs/camera.md.
 
 ### US-6.1 Title and lobby
-- [ ] T-6.1.1 Title screen with a single "start" prompt.
-- [ ] T-6.1.2 Scene flow: title, lobby, level, back.
-- [ ] T-6.1.3 Check that launch to level takes 3 presses or fewer.
+- [x] T-6.1.1 Title screen with a single "start" prompt.
+- [x] T-6.1.2 Scene flow: title, lobby, level, back.
+- [x] T-6.1.3 Check that launch to level takes 3 presses or fewer.
+
+Notes: the press that starts on the title also joins that device as player 1, so launch to level is two presses (tested for every pair of starting keys, and checked in the browser). Back: the restart button in an empty lobby, holding pause for 1 s in a level (until US-6.2's pause menu), and the end of the run. The palette button moved to the bottom bar to make room for the quit hint. See docs/input.md.
 
 **Milestone A: Playable prototype.** Two players, on gamepads or a shared keyboard, can stack, reach the exit in a test level, and restart.
 
@@ -126,11 +128,13 @@ Notes: zoom 0.6 to 1, padding around the pair, and a hard rule that both squares
 ## Phase 3: Complete Game (P1)
 
 ### US-2.4 Stack stability
-- [ ] T-2.4.1 Track the top square's lean from the bottom square's acceleration.
-- [ ] T-2.4.2 Render the tilt visually.
-- [ ] T-2.4.3 Add a warning cue (color pulse or shake) near the threshold.
-- [ ] T-2.4.4 Make the top square fall off past the threshold, with a separating impulse.
-- [ ] T-2.4.5 Playtest and tune so it is fair.
+- [x] T-2.4.1 Track the top square's lean from the bottom square's acceleration.
+- [x] T-2.4.2 Render the tilt visually.
+- [x] T-2.4.3 Add a warning cue (color pulse or shake) near the threshold.
+- [x] T-2.4.4 Make the top square fall off past the threshold, with a separating impulse.
+- [ ] T-2.4.5 Playtest and tune so it is fair. (Tuned to measured targets, and made fair by rule: a fall needs at least 0.3 s of warning. Still needs people playing; every value is live-tunable via `stack.WOBBLE`.)
+
+Notes: the lean is a damped spring kicked by the bottom square's change in speed, drawn as a tilt about the bottom corner. The warning flashes between the square's color and the exit color. The fall reuses the drop-off (sideways push and pass-through). Ordinary driving, including full reversals, never drops the partner; shaking in rhythm with the wobble does. See docs/movement.md.
 
 ### US-3.3 Levels need both players
 - [ ] T-3.3.1 Review every level to check that one player cannot finish it alone.

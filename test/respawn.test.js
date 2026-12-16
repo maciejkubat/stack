@@ -40,11 +40,11 @@ const CHECKPOINT = { x: 160, y: 192 };
 function play(rows, script, steps) {
   const level = loadLevel({ name: 'Test', map: rows });
   const results = [];
-  const run = simulatePair(rows, level.spawns, script, steps, undefined, (i, { world, players }) => {
+  const run = simulatePair(rows, level.spawns, script, steps, undefined, { afterStep: (i, { world, players }) => {
     updateCheckpoints(level, players);
     const result = handleFalls(level, players, world, RESTART.fallMargin);
     if (result) results.push([i, result]);
-  });
+  } });
   return { ...run, results };
 }
 

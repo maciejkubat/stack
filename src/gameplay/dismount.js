@@ -38,11 +38,7 @@ export function createDismountState() {
  * @param {number} dt
  */
 export function dismountSide(body, partner, moveX, world, dt) {
-  // Room beside the partner, from the top square's top down to the partner's bottom.
-  const hasRoom = (dir) => {
-    const x = dir > 0 ? partner.x + partner.w : partner.x - body.w;
-    return world.isAreaFree(x, body.y, body.w, partner.y + partner.h - body.y, [body, partner]);
-  };
+  const hasRoom = (dir) => hasRoomBeside(body, partner, dir, world);
   const offset = body.x + body.w / 2 - (partner.x + partner.w / 2);
   const partnerMotion = (partner.x - partner.prevX) / dt;
   const preferences = [Math.sign(moveX), Math.sign(offset), -Math.sign(partnerMotion), 1, -1];
@@ -64,14 +60,35 @@ export function startDismount(body, actions, state, world, dt) {
   }
   const partner = body.groundBody;
   const dir = dismountSide(body, partner, actions.moveX, world, dt);
-  if (dir !== 0) {
-    state.active = true;
-    state.dir = dir;
-    state.partner = partner;
-    state.steps = 0;
-    body.passThrough = partner;
-  }
+  if (dir !== 0) beginDismount(body, partner, dir, state);
   return true;
+}
+
+/**
+ * Falling off (US-2.4): the top square leaned past the threshold and drops
+ * off its partner on the side it leans to, the same way as dropping off on
+ * purpose. False if there is no room on that side (a wall), so it can't fall.
+ */
+export function fallOff(body, dir, state, world) {
+  if (state.active || !isOnPartner(body)) return false;
+  const partner = body.groundBody;
+  if (!hasRoomBeside(body, partner, dir, world)) return false;
+  beginDismount(body, partner, dir, state);
+  return true;
+}
+
+function beginDismount(body, partner, dir, state) {
+  state.active = true;
+  state.dir = dir;
+  state.partner = partner;
+  state.steps = 0;
+  body.passThrough = partner;
+}
+
+// Room beside the partner, from the top square's top down to the partner's bottom.
+function hasRoomBeside(body, partner, dir, world) {
+  const x = dir > 0 ? partner.x + partner.w : partner.x - body.w;
+  return world.isAreaFree(x, body.y, body.w, partner.y + partner.h - body.y, [body, partner]);
 }
 
 /**

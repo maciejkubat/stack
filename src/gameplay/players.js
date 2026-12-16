@@ -6,10 +6,11 @@
 // Pure JS (no Phaser) so it can be unit tested in Node.
 
 import { PULL_UP } from '../config.js';
-import { startDismount, updateDismount } from './dismount.js';
+import { fallOff, startDismount, updateDismount } from './dismount.js';
 import { updateJump } from './jump.js';
 import { applyHorizontalMovement } from './movement.js';
 import { isSteppingBack, tryStartPull, updatePull } from './pullUp.js';
+import { holdAtThreshold, resetWobble, updateWobble } from './wobble.js';
 
 const NO_PRESS = { held: false, pressed: false, released: false };
 
@@ -20,6 +21,7 @@ const NO_PRESS = { held: false, pressed: false, released: false };
  * @property {ReturnType<typeof import('./jump.js').createJumpState>} jumpState
  * @property {ReturnType<typeof import('./dismount.js').createDismountState>} dismountState
  * @property {ReturnType<typeof import('./pullUp.js').createPullState>} pullState
+ * @property {ReturnType<typeof import('./wobble.js').createWobbleState>} [wobbleState] none: no wobble
  */
 
 /**
@@ -31,10 +33,22 @@ const NO_PRESS = { held: false, pressed: false, released: false };
  * @param {import('./jump.js').JumpParams} jump
  * @param {number} dt
  * @param {typeof PULL_UP} [pull]
+ * @param {ReturnType<typeof import('./wobble.js').wobbleParams>} [wobble] none: the stack never wobbles
  */
-export function updatePlayers(players, world, movement, jump, dt, pull = PULL_UP) {
+export function updatePlayers(players, world, movement, jump, dt, pull = PULL_UP, wobble = null) {
   // Decisions first, for everyone, so neither player's update depends on
-  // whether the other was processed before it: dismounts...
+  // whether the other was processed before it: falling off a wobbling
+  // stack (US-2.4)...
+  if (wobble) {
+    for (const p of players) {
+      if (!p.wobbleState) continue;
+      const fall = updateWobble(p.body, p.wobbleState, wobble, dt);
+      if (fall === 0) continue;
+      if (fallOff(p.body, fall, p.dismountState, world)) resetWobble(p.wobbleState);
+      else holdAtThreshold(p.wobbleState);
+    }
+  }
+  // ...dismounts...
   const usedJumpPress = players.map((p) =>
     startDismount(p.body, p.actions, p.dismountState, world, dt),
   );

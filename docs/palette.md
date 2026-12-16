@@ -61,7 +61,7 @@ The distance rows show the worst case across normal vision and the three simulat
 
 ## Rendering rules
 
-- **Flat rectangles only:** no textures, gradients, outlines or shadows. Terrain and squares are solid rectangles in their palette color.
+- **Flat rectangles only:** no textures, gradients, outlines or shadows. Terrain and squares are solid rectangles in their palette color. A wobbling top square (US-2.4) is still a flat rectangle, drawn rotated. With multisampling off, its diagonal edges stay in the palette: a browser check with it tilted at −5.9° and 15.7° found no other colors. Its warning flash alternates between two palette colors, its own and the exit color.
 - **Player colors only on shapes, never on text:** player colors meet 3:1 (enough for shapes) but not always 4.5:1 (needed for text). On Paper, player 1's orange is only 3.17:1 against the background. So all text uses the palette's UI text color, and each player label has a small square swatch in the player's color.
 - **Whole pixels:** squares are drawn at whole-pixel positions (`SquareView`). At fractional positions the edge pixels blend with the background into colors outside the palette. A browser check of the play area found 128 blended pixels per frame on moving squares before snapping and 0 after, in every palette.
 - **Merged terrain:** solid tiles are merged into as few rectangles as possible before drawing (`mergeTiles`, `TerrainView`). The sandbox level's 110 tiles draw as 11 rectangles, so there are no seams between tiles when the camera zooms.
