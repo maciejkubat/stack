@@ -26,10 +26,15 @@ export class TitleScene extends Phaser.Scene {
 
     // Debug / development: ?play skips the title and lobby with both players
     // on the keyboard, once: coming back here later (quitting, or after the
-    // last level) shows the title.
-    if (new URLSearchParams(window.location.search).has('play') && !this.registry.get('skippedTitle')) {
+    // last level) shows the title. ?levels opens the level select directly.
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('play') && !this.registry.get('skippedTitle')) {
       this.registry.set('skippedTitle', true);
       this.scene.start('GameScene');
+      return;
+    }
+    if (params.has('levels')) {
+      this.scene.start('LevelSelectScene', { returnScene: 'TitleScene' });
       return;
     }
 
@@ -50,14 +55,25 @@ export class TitleScene extends Phaser.Scene {
         .text(VIEW.width / 2, 410, 'keyboard: W A S D and the arrow keys     gamepads: any button', { ...TEXT, fontSize: '12px' })
         .setOrigin(0.5, 0),
     );
+    this.levelSelectLabel = this.add
+      .text(VIEW.width / 2, VIEW.height - 66, 'level select: L  (or click here)', { ...TEXT, fontSize: '12px' })
+      .setOrigin(0.5, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.openLevelSelect());
+    this.texts.push(this.levelSelectLabel);
     this.paletteLabel = this.add.text(VIEW.width / 2, VIEW.height - 40, '', { ...TEXT, fontSize: '12px' }).setOrigin(0.5, 0);
     this.texts.push(this.paletteLabel);
     this.logo = this.add.graphics();
 
     this.input.keyboard.on('keydown-C', () => this.palettes.next());
+    this.input.keyboard.on('keydown-L', () => this.openLevelSelect());
     this.applyPalette(this.palettes.current);
     const unsubscribe = this.palettes.onChange((p) => this.applyPalette(p));
     this.events.once('shutdown', unsubscribe);
+  }
+
+  openLevelSelect() {
+    this.scene.start('LevelSelectScene', { returnScene: 'TitleScene' });
   }
 
   applyPalette(palette) {

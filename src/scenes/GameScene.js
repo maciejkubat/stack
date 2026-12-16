@@ -48,6 +48,8 @@ export class GameScene extends Phaser.Scene {
     const params = new URLSearchParams(window.location.search);
     this.palettes = this.registry.get('palettes');
     this.progress = this.registry.get('progress');
+    this.fromSelect = Boolean(data.fromSelect);
+    this.returnScene = data.returnScene || 'TitleScene';
 
     // The next level when moving on; else ?level=<name>; else resume saved progress.
     const savedLevel = this.progress ? this.progress.currentLevel() : DEFAULT_LEVEL;
@@ -322,6 +324,12 @@ export class GameScene extends Phaser.Scene {
   completeLevel() {
     this.completed = true;
     if (this.progress) this.progress.complete(this.levelName);
+    // A level launched from the level select returns to the grid (US-4.6).
+    if (this.fromSelect) {
+      this.showBanner(`${this.level.name}: complete!`, 'back to level select...');
+      this.time.delayedCall(LEVEL_FLOW.completeDelay * 1000, () => this.returnToLevelSelect());
+      return;
+    }
     const inRun = LEVEL_ORDER.includes(this.levelName);
     const next = inRun ? nextLevel(this.levelName) : LEVEL_ORDER[0];
     if (next) {
@@ -356,6 +364,14 @@ export class GameScene extends Phaser.Scene {
     this.scene.start('TitleScene');
   }
 
+  /** Back to the level grid (US-4.6), preserving the selected level and players. */
+  returnToLevelSelect() {
+    this.scene.start('LevelSelectScene', {
+      returnScene: this.returnScene,
+      selected: this.levelName,
+    });
+  }
+
   showBanner(title, subtitle) {
     const palette = this.palettes.current;
     const w = 420;
@@ -379,7 +395,8 @@ export class GameScene extends Phaser.Scene {
     const { steps, alpha } = this.loop.advance(delta);
     if (this.pendingQuit) {
       this.pendingQuit = false;
-      this.quitToTitle();
+      if (this.fromSelect) this.returnToLevelSelect();
+      else this.quitToTitle();
       return;
     }
     if (this.pendingReset) {

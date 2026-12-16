@@ -190,4 +190,16 @@ A gap of exactly one tile in height lets one square through but scrapes a top sq
 | 14 | `14-tower.json` | Tower | Ride a vertical moving platform up to a high ledge. |
 | 15 | `15-finale.json` | Finale | Spikes, moving platform, button/door split, then boost and pull up. |
 
-All 15 level files are in `LEVEL_ORDER`; progress is saved by `ProgressStore` (`src/levels/ProgressStore.js`) in local storage as JSON, and the run resumes at the first uncompleted level. Choosing levels from a grid is US-4.6.
+All 15 level files are in `LEVEL_ORDER`; progress is saved by `ProgressStore` (`src/levels/ProgressStore.js`) in local storage as JSON, and the run resumes at the first uncompleted level.
+
+## Level select (US-4.6)
+
+Open the level grid from the title or lobby with **L** or by clicking the `level select: L` label. The grid (`src/scenes/LevelSelectScene.js`, rules in `src/levels/LevelSelect.js`) shows all 15 levels in a 5 × 3 layout:
+
+- **Locked** levels have a terrain-colored border, a padlock and a `locked` label; they can be highlighted but not launched.
+- **Unlocked** levels have an exit-colored border and `open`; **completed** levels also show a filled bar and `completed`.
+- The selected cell has a thick exit-colored border and corner marks; the line below the grid names it and its state, or says it is locked.
+
+Controls: `← →` / `A D` or stick/d-pad left/right choose (wrapping through the list); `S` / `↓` down moves a row; jump (`W`, `↑`, gamepad A) or `Enter` / `Space` / clicking an unlocked cell launches; `Esc` / `Backspace` / gamepad Back or Start returns to the title or lobby where the grid was opened; `C` or clicking the palette label changes palette. Launching fills any empty player slots with free keyboard halves without replacing assigned gamepads.
+
+Completing a level launched from the grid saves progress/unlocks the next level and returns to the grid with that level selected after the complete banner; quitting the level (hold pause 1 s) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, locked launch refusal and slot filling.

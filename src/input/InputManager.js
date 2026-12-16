@@ -61,6 +61,23 @@ export class InputManager {
     });
   }
 
+  /**
+   * Fill any empty player slots with keyboard halves that are not already
+   * assigned (e.g. launching a level straight from level select). Keeps any
+   * already assigned gamepads/keyboards in place.
+   */
+  fillFreeSlotsWithKeyboard() {
+    const used = new Set(this.slots.devices.filter(Boolean));
+    for (const device of this.keyboardHalves) {
+      const slot = this.slots.freeSlot();
+      if (slot === -1) break;
+      if (!used.has(device)) {
+        this.assign(slot, device);
+        used.add(device);
+      }
+    }
+  }
+
   poll() {
     this.keyboard.beginStep();
     this.discoverGamepads();

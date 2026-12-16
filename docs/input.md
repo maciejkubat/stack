@@ -22,7 +22,7 @@ title ──any button──▶ lobby ──both in, 1.5 s countdown──▶ le
   └──R / Bksp / Back────┘ (with nobody in)                   └──hold Esc / Enter / Start 1 s──▶ title
 ```
 
-- **Title** (`src/scenes/TitleScene.js`, rule in `src/lobby/Title.js`): the name, the two squares stacked, and one prompt, "press any button to start". Any button on any device starts, and **joins that device as player 1**, so the press isn't wasted. C changes the palette here too.
+- **Title** (`src/scenes/TitleScene.js`, rule in `src/lobby/Title.js`): the name, the two squares stacked, and one prompt, "press any button to start". Any button on any device starts, and **joins that device as player 1**, so the press isn't wasted. C changes the palette here too. L (or clicking `level select`) opens the level grid (US-4.6), which can also be opened from the lobby with L; its back action returns there.
 - **Two presses to play:** player 1's press on the title, player 2's press to join in the lobby, and the countdown starts the first level with no further presses. The story allows three.
 - **Back from the lobby:** the restart button backs out one step at a time. With someone in, it makes them leave. With nobody in, it goes back to the title. With one player in, a second device's restart button joins as usual.
 - **Back from a level:** hold pause (Esc, Enter or Start) for 1 s (`QUIT.holdTime` in `src/config.js`). A panel at the top of the level fills in that player's color, and letting go early cancels it. It is longer than the restart hold because it loses more. After the last level, the game also goes back to the title. Going back to the title always empties both player slots, so the next pair starts fresh.

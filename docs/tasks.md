@@ -158,8 +158,10 @@ Notes: see docs/hazards.md. Spikes are `^` map tiles and kill on overlap, reusin
 Notes: the 15 levels are `levels/01-move.json` through `levels/15-finale.json`, all listed in `LEVEL_ORDER` in `src/levels/progress.js`. Tutorial: 01 Move, 02 Stack (boost + pull-up), 03 Carry (stacked hop), 04 Dismount (low tunnel), 05 Swap (dismount then restack with the other on top). Hazards: 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split. Combined: 11 Wobble (three carry steps), 12 Ferry (two platforms + tunnel), 13 Switchback (button split + wall), 14 Tower (vertical platform), 15 Finale (spikes, platform, buttons/door, wall boost + pull-up). `test/levelSolvers.js` plays every level with the real physics and hazards; `test/testLevels.test.js` checks the key mechanic of each lesson; `test/progress.test.js` verifies all 15 solve without dying and complete only with both squares in the exit. Progress is saved in `ProgressStore` (`src/levels/ProgressStore.js`) as JSON in local storage under `stack.progress`, with `serialize()`/`loadSerialized()` for a local progress file; the game resumes at the first uncompleted level and unlocks levels in order.
 
 ### US-4.6 Level select
-- [ ] T-4.6.1 Build a grid screen showing the locked and unlocked levels.
-- [ ] T-4.6.2 Launch the selected level and return to the grid.
+- [x] T-4.6.1 Build a grid screen showing the locked and unlocked levels.
+- [x] T-4.6.2 Launch the selected level and return to the grid.
+
+Notes: `LevelSelect` (`src/levels/LevelSelect.js`) holds the pure grid rules (5 × 3 cells, locked/open/completed, wrap left/right, launch only unlocked) and `LevelSelectScene` draws it, reachable from the title or lobby with L or by clicking the on-screen label. Arrow keys / A D / left stick or d-pad choose, jump / Enter / Space / click launches, and Esc / Backspace / gamepad Back or Start returns to where the grid was opened from. Completing or quitting a level launched from the grid returns to the grid with that level selected; progress unlocks the next level. See docs/levels.md.
 
 ### US-5.2 Feedback
 - [ ] T-5.2.1 Squash and stretch on jump and land.

@@ -3,6 +3,7 @@ import { VIEW, RENDER_SCALE, PALETTES, MOVEMENT, JUMP, WOBBLE } from './config.j
 import { createServices } from './services.js';
 import { TitleScene } from './scenes/TitleScene.js';
 import { LobbyScene } from './scenes/LobbyScene.js';
+import { LevelSelectScene } from './scenes/LevelSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
 
 const game = new Phaser.Game({
@@ -25,7 +26,7 @@ const game = new Phaser.Game({
   // own deterministic fixed-step physics (US-7.1).
   // The first scene starts automatically: the title (?play skips to the game).
   // Then the lobby, then the levels; quitting or finishing goes back to the title.
-  scene: [TitleScene, LobbyScene, GameScene],
+  scene: [TitleScene, LobbyScene, LevelSelectScene, GameScene],
 });
 
 // Shared by every scene: the input manager (the lobby's slots carry into the
