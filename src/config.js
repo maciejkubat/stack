@@ -51,6 +51,28 @@ export const JUMP = {
   carryJumpScale: 0.6,
 };
 
+// Pull up (US-2.6): a square standing near the top edge of a wall, holding
+// down, lifts its partner up when the partner jumps against the wall below.
+export const PULL_UP = {
+  // How far below the ledge top the climber's top may be. A climber's jump
+  // gets its top 16 px below a 4-tile wall's top (in reach) and 48 px below a
+  // 5-tile one (out of reach): the same limit as the boosted jump.
+  reach: 24, // px
+  speed: 320, // px/s, the lift (and the helper stepping back to make room)
+  // How far back from the edge the helper may stand (its near side to the
+  // wall face). Anywhere from hanging over the edge to 2 squares back works;
+  // if it stands on the landing spot, it steps back during the lift.
+  helperRange: 64, // px
+  maxGap: 16, // px the climber may be away from the wall face
+};
+
+// Level flow (US-4.1): how long the banner shows after both squares reach
+// the exit, before the next level (or, after the last, before starting over).
+export const LEVEL_FLOW = {
+  completeDelay: 1.5, // s
+  allDoneDelay: 4, // s
+};
+
 // Lobby (US-3.1): once both players have joined, the game starts after this
 // countdown; either player can still leave to cancel it.
 export const LOBBY = {

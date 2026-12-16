@@ -5,6 +5,7 @@
 import { JUMP, MOVEMENT, PHYSICS } from '../src/config.js';
 import { ActionState, neutralSample } from '../src/input/actions.js';
 import { createDismountState } from '../src/gameplay/dismount.js';
+import { createPullState } from '../src/gameplay/pullUp.js';
 import { createJumpState, jumpParams } from '../src/gameplay/jump.js';
 import { movementParams } from '../src/gameplay/movement.js';
 import { updatePlayers } from '../src/gameplay/players.js';
@@ -23,7 +24,7 @@ export const TS = PHYSICS.tileSize;
  *   returns one input per player for each step
  * @param {number} steps
  * @param {object} [jumpFeel] defaults to JUMP
- * @returns {{ world, bodies, states, players, history: { x, y, vx, vy, onGround, groundBody, rider, groundWasPartner, dismounting }[][] }}
+ * @returns {{ world, bodies, states, players, history: { x, y, vx, vy, onGround, groundBody, rider, groundWasPartner, dismounting, pulled }[][] }}
  *   history[step][player]; groundBody / rider are body indices, or null
  */
 export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP) {
@@ -40,6 +41,7 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP) {
     actions: new ActionState(),
     jumpState: createJumpState(),
     dismountState: createDismountState(),
+    pullState: createPullState(),
   }));
   const history = [];
 
@@ -57,7 +59,7 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP) {
     updatePlayers(players, world, m, p, DT);
     world.step(DT);
     history.push(
-      players.map(({ body: b, jumpState, dismountState }) => ({
+      players.map(({ body: b, jumpState, dismountState, pullState }) => ({
         x: b.x,
         y: b.y,
         vx: b.vx,
@@ -67,6 +69,7 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP) {
         rider: b.rider ? bodies.indexOf(b.rider) : null,
         groundWasPartner: jumpState.groundWasPartner,
         dismounting: dismountState.active,
+        pulled: pullState.active,
       })),
     );
   }

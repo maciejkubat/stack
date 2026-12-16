@@ -105,5 +105,22 @@ With the current settings (see [movement.md](movement.md)):
 | Jump from the ground | 2-tile wall | 3-tile wall |
 | Carrying jump, with the partner aboard | 1-tile step | 2-tile wall |
 | Jump off a standing partner | 4-tile wall | 5-tile wall |
+| Pulled up by a partner on the ledge (US-2.6) | 4-tile wall | 5-tile wall |
 
 A gap of exactly one tile in height lets one square through but scrapes a top square off its partner.
+
+**Both players have to get through.** The boost only ever gets the *top* player past an obstacle: the other one is left alone with no one to stand on. So any wall or gap that needs a stack must also let the first player across pull the second one up (a ledge they can stand near the edge of, with the wall face below it). A flat gap that's too wide can't be done by both: give the far side a wall face to be pulled up.
+
+## Test levels (US-4.2)
+
+Three levels, each built around one idea. `test/testLevels.test.js` checks in the real physics that each can be solved by the pair, and that it needs the intended move. The scripted solutions are in `test/levelSolvers.js`. A square counts as in the exit when its center is inside the exit zone; US-4.1 makes that the formal rule.
+
+| Level | File | The obstacle | Solution | What the tests prove |
+|---|---|---|---|---|
+| The Wall | `wall.json` | A 4-tile wall, the exit on top | Player 2 stands against the wall, player 1 climbs on and jumps off boosted onto the top, steps back from the edge and reaches down, and player 2 jumps against the wall to be pulled up | Solved together. Neither player gets up alone in any of about 160 run-and-jump attempts each. Without the pull-up, player 2 can't follow. |
+| The Gap | `gap.json` | A 3-tile bottomless pit, the far side 3 tiles higher | As The Wall, from the pit's edge: player 1 boosts across, then player 2 takes a run-up, jumps into the far wall and is pulled up | Solved together. Neither player gets across alone in any of about 130 attempts each. Walking into the pit falls out of the level. |
+| Low Ceiling | `ceiling.json` | The players start stacked, and the only way on is a 1-tile-high tunnel | Player 2 drops off (down + jump), then both walk through | Solved after a drop. A stack walking in never gets inside the tunnel: the top is scraped off at its mouth. |
+
+Browser check: each solution's inputs were recorded from the Node simulation and replayed as key presses in the running game (`?play&level=<name>`). All three ended with both squares in the exit, at exactly the same positions as in Node, down to the last decimal.
+
+Play them with `?play&level=wall`, `?play&level=gap` and `?play&level=ceiling`. Choosing levels in the game is US-4.6, and their order is US-4.3.

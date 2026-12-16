@@ -62,6 +62,11 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [x] T-2.3.2 Add a short ignore-collision window so it falls through cleanly. (Built as dropping off to the side: falling straight through a same-size partner would leave the squares overlapping on the floor. The window ends as soon as the square is clear; see docs/movement.md.)
 - [x] T-2.3.3 Make sure the bottom square is not nudged by a dismount.
 
+### US-2.6 Pull up (added for US-4.2)
+- [x] T-2.6.1 Detect a pull-up: helper holding down on a ledge near its edge, partner in the air against the wall just below, within reach.
+- [x] T-2.6.2 Lift the partner up the wall face and onto the ledge, through checked free space, without input fighting it.
+- [x] T-2.6.3 Tune the reach to match the boost (4-tile walls yes, 5-tile walls no), and test it with both orders of adding the squares.
+
 ### US-3.1 Join the game
 - [x] T-3.1.1 Build a lobby scene with two player slots and "press any button to join".
 - [x] T-3.1.2 Assign each slot its color and marker.
@@ -83,9 +88,9 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [x] T-7.3.3 Validate levels on load, with clear errors for malformed files (for example, not exactly 2 spawns).
 
 ### US-4.2 Gaps and ledges
-- [ ] T-4.2.1 Author a test level with a high wall that needs a stack.
-- [ ] T-4.2.2 Author a test level with a wide gap.
-- [ ] T-4.2.3 Author a test level with a low ceiling.
+- [x] T-4.2.1 Author a test level with a high wall that needs a stack.
+- [x] T-4.2.2 Author a test level with a wide gap.
+- [x] T-4.2.3 Author a test level with a low ceiling.
 
 ### US-4.1 Reach the exit together
 - [ ] T-4.1.1 Implement the exit zone trigger.

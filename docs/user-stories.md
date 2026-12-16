@@ -54,6 +54,15 @@ As the top player, I want to step off or drop down so that we can swap roles.
   - Pressing down plus jump drops off the partner, or walking moves off the side.
   - Dismounting does not disturb the bottom square.
 
+### US-2.6 Pull up (P0)
+As a player on top of a wall, I want to pull my partner up after me so that we can both get past obstacles that need a stack.
+- Acceptance criteria:
+  - Standing near the top edge of a wall and holding down reaches down. If my partner jumps against the wall just below me, they are lifted up onto the ledge beside me.
+  - Pulling up reaches exactly as high as the boosted jump: walls the top player can get over with a stack, the partner can be pulled up.
+  - The lift never moves a square into terrain or into its partner.
+
+(Added while authoring the test levels for US-4.2: with only the boost, a wall or gap that needs a stack can get just one player across, because the second player is left alone with no one to stand on.)
+
 ### US-2.4 Stack stability (P1)
 As a player, I want the stack to wobble when the bottom square moves sharply so that stacking has risk.
 - Acceptance criteria:
@@ -216,6 +225,6 @@ As a developer, I want a one-command build for desktop (and optionally web) so t
 
 ## Suggested Build Order
 
-1. **Prototype (P0):** US-1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 3.1, 3.2, 4.1, 4.2, 4.4, 5.1, 5.3, 6.1, 7.1, 7.2.
+1. **Prototype (P0):** US-1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 2.6, 3.1, 3.2, 4.1, 4.2, 4.4, 5.1, 5.3, 6.1, 7.1, 7.2.
 2. **Complete game (P1):** stack stability, levels that need both players, hazards, level progression, pause, accessibility.
 3. **Polish (P2):** size variants, controller disconnect handling, audio layering, palette choice, builds.

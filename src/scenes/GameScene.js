@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { JUMP, MOVEMENT, PHYSICS, VIEW } from '../config.js';
+import { JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, VIEW } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
+import { createPullState } from '../gameplay/pullUp.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -13,11 +14,14 @@ import { createBody } from '../physics/Body.js';
 import { DebugOverlay } from '../debug/DebugOverlay.js';
 import { InputDebug } from '../debug/InputDebug.js';
 import { DEFAULT_LEVEL, LEVEL_FILES } from '../levels/index.js';
+import { LEVEL_ORDER, countInExit, isLevelComplete, nextLevel } from '../levels/progress.js';
 import { LevelError, parseLevel } from '../levels/validateLevel.js';
 import { DEPTH } from '../render/depth.js';
 import { drawMarker } from '../render/markers.js';
 import { SquareView } from '../render/SquareView.js';
 import { TerrainView } from '../render/TerrainView.js';
+import { RopeView } from '../render/RopeView.js';
+import { MarkersView } from '../render/MarkersView.js';
 
 // Text color comes from the palette (see applyPalette).
 const TEXT_STYLE = { fontFamily: 'monospace', fontSize: '13px' };
@@ -27,12 +31,15 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
-  create() {
+  /** @param {{ level?: string }} [data] the level to play, when moving on to the next one */
+  create(data = {}) {
     const params = new URLSearchParams(window.location.search);
     this.palettes = this.registry.get('palettes');
 
-    // ?level=<name> picks a level file from levels/.
-    this.level = this.loadChosenLevel(params.get('level') || DEFAULT_LEVEL);
+    // The next level when moving on; else ?level=<name>; else the first level.
+    this.levelName = data.level || params.get('level') || DEFAULT_LEVEL;
+    this.completed = false;
+    this.level = this.loadChosenLevel(this.levelName);
     if (!this.level) return;
     const { tileMap } = this.level;
     this.terrainView = new TerrainView(this, tileMap, this.palettes.current.terrain);
@@ -55,9 +62,12 @@ export class GameScene extends Phaser.Scene {
 
     const jump = this.tuning.jump();
     this.world = new World({ tileMap, gravity: jump.gravity, maxFallSpeed: jump.maxFallSpeed });
+    this.ropeView = new RopeView(this, this.world, PULL_UP);
+    this.markersView = new MarkersView(this, this.level, TEXT_STYLE);
     this.playerBodies = [];
     this.jumpStates = [];
     this.dismountStates = [];
+    this.pullStates = [];
     this.squareViews = [];
     this.spawnPlayers();
 
@@ -80,7 +90,12 @@ export class GameScene extends Phaser.Scene {
 
     this.uiTexts = [
       this.add
-        .text(VIEW.width - 40, 40, 'move: A D / ← →   jump: W / ↑   drop off: S+W / ↓+↑   reset: R / Bksp   debug: `', TEXT_STYLE)
+        .text(
+          VIEW.width - 40,
+          40,
+          'move A D / ← →   jump W / ↑   drop off S+W / ↓+↑\npull up: hold S / ↓ at a wall top   reset R / Bksp   debug `',
+          { ...TEXT_STYLE, align: 'right' },
+        )
         .setOrigin(1, 0)
         .setDepth(DEPTH.ui),
     ];
@@ -132,6 +147,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(palette.background);
     document.body.style.background = cssColor(palette.background);
     this.terrainView.setColor(palette.terrain);
+    this.markersView.setColors(palette, cssColor);
     this.squareViews.forEach((view, i) => view.setColor(palette.players[i]));
     for (const text of this.uiTexts) text.setColor(cssColor(palette.text));
     this.playerMarkers.clear();
@@ -149,13 +165,7 @@ export class GameScene extends Phaser.Scene {
     const jump = this.tuning.jump();
     this.world.gravity = jump.gravity;
     this.world.maxFallSpeed = jump.maxFallSpeed;
-    const players = this.playerBodies.map((body, i) => ({
-      body,
-      actions: this.playerInput.players[i],
-      jumpState: this.jumpStates[i],
-      dismountState: this.dismountStates[i],
-    }));
-    updatePlayers(players, this.world, movement, jump, dt);
+    updatePlayers(this.playerControls(), this.world, movement, jump, dt);
     this.world.step(dt);
     this.debug.recordStep(performance.now() - t0);
   }
@@ -166,6 +176,7 @@ export class GameScene extends Phaser.Scene {
       this.playerBodies.push(body);
       this.jumpStates.push(createJumpState());
       this.dismountStates.push(createDismountState());
+      this.pullStates.push(createPullState());
       this.squareViews.push(new SquareView(this, body, this.palettes.current.players[i]));
     });
   }
@@ -176,6 +187,7 @@ export class GameScene extends Phaser.Scene {
     this.playerBodies = [];
     this.jumpStates = [];
     this.dismountStates = [];
+    this.pullStates = [];
     this.world.removeAllBodies();
     this.loop.reset();
     this.spawnPlayers();
@@ -184,7 +196,7 @@ export class GameScene extends Phaser.Scene {
   movementLines() {
     const signed = (v) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1).padStart(5)}`;
     const role = (b, i) =>
-      this.dismountStates[i].active ? '  dismounting' : isOnPartner(b) ? '  top' : isCarrying(b) ? '  bottom' : '';
+      this.pullStates[i].active ? '  pulled up' : this.dismountStates[i].active ? '  dismounting' : isOnPartner(b) ? '  top' : isCarrying(b) ? '  bottom' : '';
     const lines = this.playerBodies.map(
       (b, i) =>
         `P${i + 1} x ${b.x.toFixed(1).padStart(6)} y ${b.y.toFixed(1).padStart(5)}` +
@@ -232,8 +244,52 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Each player's body, input and per-player state, for player control and drawing. */
+  playerControls() {
+    return this.playerBodies.map((body, i) => ({
+      body,
+      actions: this.playerInput.players[i],
+      jumpState: this.jumpStates[i],
+      dismountState: this.dismountStates[i],
+      pullState: this.pullStates[i],
+    }));
+  }
+
+  // Both squares are in the exit (US-4.1): freeze, show a banner, then the
+  // next level. After the last level, start the run over.
+  completeLevel() {
+    this.completed = true;
+    const inRun = LEVEL_ORDER.includes(this.levelName);
+    const next = inRun ? nextLevel(this.levelName) : LEVEL_ORDER[0];
+    if (next) {
+      this.showBanner(`${this.level.name}: complete!`, `next: ${LEVEL_FILES[next]?.name ?? next}`);
+      this.time.delayedCall(LEVEL_FLOW.completeDelay * 1000, () => this.scene.restart({ level: next }));
+    } else {
+      this.showBanner('All levels complete!', 'Well played. Starting over...');
+      this.time.delayedCall(LEVEL_FLOW.allDoneDelay * 1000, () =>
+        this.scene.restart({ level: LEVEL_ORDER[0] }),
+      );
+    }
+  }
+
+  showBanner(title, subtitle) {
+    const palette = this.palettes.current;
+    const w = 420;
+    const h = 92;
+    const x = (VIEW.width - w) / 2;
+    const y = (VIEW.height - h) / 2;
+    const g = this.add.graphics().setDepth(DEPTH.ui + 1);
+    g.fillStyle(palette.exit);
+    g.fillRect(x - 3, y - 3, w + 6, h + 6);
+    g.fillStyle(palette.background);
+    g.fillRect(x, y, w, h);
+    const style = { ...TEXT_STYLE, color: cssColor(palette.text) };
+    this.add.text(VIEW.width / 2, y + 22, title, { ...style, fontSize: '22px' }).setOrigin(0.5, 0).setDepth(DEPTH.ui + 2);
+    this.add.text(VIEW.width / 2, y + 58, subtitle, style).setOrigin(0.5, 0).setDepth(DEPTH.ui + 2);
+  }
+
   update(time, delta) {
-    if (!this.level) return;
+    if (!this.level || this.completed) return;
     const { steps, alpha } = this.loop.advance(delta);
     if (this.pendingReset) {
       this.pendingReset = false;
@@ -241,6 +297,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     for (const view of this.squareViews) view.render(alpha);
+    this.ropeView.render(this.playerControls(), this.squareViews, this.palettes.current);
 
     this.playerLabels.forEach((label, i) => {
       const device = this.playerInput.slots.deviceFor(i);
@@ -248,5 +305,8 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.debug.update({ delta, steps, alpha });
+
+    this.markersView.setProgress(countInExit(this.level, this.playerBodies));
+    if (isLevelComplete(this.level, this.playerBodies)) this.completeLevel();
   }
 }

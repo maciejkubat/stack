@@ -222,6 +222,28 @@ Browser checks in the running game:
 - **Pass-through:** already falling on the first step (y 416 to 416.43), a window of 8 steps, no overlap after it, and player 2 unmoved.
 - **Partner undisturbed** (presses injected on exact steps): player 2 walking at the carrying speed (192 px/s) sped up on the drop step itself (234.7, then 256 px/s), and its jump on that step rose an ordinary 80.04 px.
 
+## Pulling up (US-2.6)
+
+Added while authoring the test levels: with only the boost, a wall or gap that needs a stack can get just one player across. The last player over is always alone, so anywhere they could cross from, the first player could have crossed from alone too.
+
+### Rules
+
+- **Who:** a square standing on solid ground (not on its partner) near the top edge of a wall, holding **down**, reaches down. Its partner, in the air and within 8 px of the wall face just below, is pulled up.
+- **Reach:** the climber's top must be within 24 px below the ledge top (`PULL_UP.reach` in `src/config.js`). A climber's jump gets its top 16 px above a 3-tile wall's top, 16 px below a 4-tile wall's top (in reach) and 48 px below a 5-tile wall's top (out of reach). So the partner can be pulled up exactly the walls the top player can get over with a boost.
+- **Where:** the climber lands on the edge tile of the ledge. That spot must be free, and the helper may stand at most one square back from it.
+- **The lift:** up the wall face, then over onto the ledge, at 320 px/s (17 steps for a 4-tile wall). The path is checked to be free before it starts. The climber's input is ignored and its gravity is off during the lift, and the lift stops safely if something gets in the way. It moves the climber by setting its velocity, so the physics still moves it and drawing stays smooth.
+- **Order:** pull-ups are decided for both players before anyone moves (`updatePlayers` in `src/gameplay/players.js`).
+
+### Checks
+
+`test/pullUp.test.js` covers, with both orders of adding the squares: pulled up a 4-tile and a 3-tile wall, the helper not moving, nothing overlapping. It also covers no pull-up on a 5-tile wall, without down held, with the helper too far back or on the landing spot, with the climber away from the wall, or with the way up blocked. The lift never enters terrain and ignores the climber holding away. The full co-op move works: boost the top player over a 4-tile wall, then they pull the other up.
+
+Browser check, with presses injected on exact steps: player 2 on top of a 4-tile wall held ↓, player 1 jumped with W, and was lifted onto the ledge beside player 2 in 17 steps.
+
+### Known limitations
+
+- **No visual cue yet** for reaching down, beyond `pulled up` in the debug overlay. Feedback is US-5.2.
+
 ## Tuning
 
 These values were chosen to meet the targets above, but they haven't been playtested by people yet. To tune while playing:
