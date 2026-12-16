@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { VIEW, PALETTES, MOVEMENT, JUMP, WOBBLE } from './config.js';
+import { VIEW, RENDER_SCALE, PALETTES, MOVEMENT, JUMP, WOBBLE } from './config.js';
 import { createServices } from './services.js';
 import { TitleScene } from './scenes/TitleScene.js';
 import { LobbyScene } from './scenes/LobbyScene.js';
@@ -8,8 +8,10 @@ import { GameScene } from './scenes/GameScene.js';
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: VIEW.width,
-  height: VIEW.height,
+  // Backing store at high-DPI resolution; cameras zoom by RENDER_SCALE so
+  // all game code and scene layout stay in logical VIEW pixels.
+  width: VIEW.width * RENDER_SCALE,
+  height: VIEW.height * RENDER_SCALE,
   // Default palette; scenes apply the player's chosen palette on start.
   backgroundColor: PALETTES[0].background,
   // No multisampling: the camera zooms to fractional scales (US-5.3), and

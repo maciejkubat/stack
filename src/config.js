@@ -6,6 +6,23 @@ export const VIEW = {
   height: 540,
 };
 
+// High-DPI rendering: the canvas backing store is larger than the logical
+// 960 × 540 game coordinates, and every camera zooms by this factor so game
+// code keeps using logical px. Text is rendered at this resolution too,
+// which keeps it crisp on Retina/HiDPI screens (Chrome, macOS) and when the
+// canvas is scaled to fit the window. In Node (tests) it is 1.
+function renderScale() {
+  if (typeof window === 'undefined') return 1;
+  const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+  const fitOf = (w, h) => (w > 0 && h > 0 ? Math.min(w / VIEW.width, h / VIEW.height) : 0);
+  const winFit = fitOf(window.innerWidth, window.innerHeight);
+  const screenFit = typeof screen !== 'undefined' ? fitOf(screen.width, screen.height) : 0;
+  const fit = Math.max(1, winFit, screenFit);
+  // Cap at 4× so a very large display can't allocate an enormous framebuffer.
+  return Math.min(4, Math.max(1, Math.ceil(dpr * fit)));
+}
+export const RENDER_SCALE = renderScale();
+
 // Screen bars above and below the level (US-5.3): the hints and palette
 // button on top, the players' devices below. The level is drawn between them.
 export const HUD = {

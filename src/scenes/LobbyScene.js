@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
-import { VIEW } from '../config.js';
+import { RENDER_SCALE, VIEW } from '../config.js';
 import { Lobby } from '../lobby/Lobby.js';
 import { heldButtonNames } from '../input/heldButtons.js';
 import { cssColor } from '../render/color.js';
 import { drawMarker } from '../render/markers.js';
 
-const TEXT = { fontFamily: 'monospace', fontSize: '14px' };
+const TEXT = { fontFamily: 'monospace', fontSize: '14px', resolution: RENDER_SCALE };
 const SLOT = { width: 300, height: 220, gap: 60, y: 150 };
 // The player square shown in each slot.
 const SQUARE = { size: 64, y: 50, marker: 28 };
@@ -23,6 +23,8 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     this.playerInput = this.registry.get('playerInput');
     this.palettes = this.registry.get('palettes');
+    this.cameras.main.setZoom(RENDER_SCALE);
+    this.cameras.main.centerOn(VIEW.width / 2, VIEW.height / 2);
 
     this.lobby = new Lobby(this.playerInput);
     this.texts = [];

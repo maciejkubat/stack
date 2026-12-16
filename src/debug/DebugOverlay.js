@@ -1,4 +1,4 @@
-import { HUD } from '../config.js';
+import { HUD, RENDER_SCALE } from '../config.js';
 import { DEPTH } from '../render/depth.js';
 
 // Rolling window for step timing stats.
@@ -45,6 +45,7 @@ export class DebugOverlay {
       .text(16, HUD.top + 12, '', {
         fontFamily: 'monospace',
         fontSize: '13px',
+        resolution: RENDER_SCALE,
         color: '#e6e6e6',
         backgroundColor: '#000000b0',
         padding: { x: 8, y: 6 },

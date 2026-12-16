@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, QUIT, RESTART, VIEW, WOBBLE } from '../config.js';
+import { HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, QUIT, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
 import { createHold, updateHolds } from '../gameplay/holdButton.js';
@@ -36,7 +36,7 @@ import { CameraRig } from '../render/CameraRig.js';
 const FLASH_MS = 90;
 
 // Text color comes from the palette (see applyPalette).
-const TEXT_STYLE = { fontFamily: 'monospace', fontSize: '13px' };
+const TEXT_STYLE = { fontFamily: 'monospace', fontSize: '13px', resolution: RENDER_SCALE };
 
 export class GameScene extends Phaser.Scene {
   constructor() {

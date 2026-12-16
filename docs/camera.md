@@ -39,6 +39,10 @@ The camera only affects drawing. It follows the drawn positions and the frame ti
 
 Zooming draws rectangles at fractional screen positions. With WebGL's multisampling on, their edges blended into colors outside the palette, about 5,700 pixels at zoom 0.6. Multisampling is off (`antialiasGL: false` in `src/main.js`), so edges stay hard and every pixel of the level is a palette color at any zoom. Text is drawn by the UI camera at 1:1, so it is unaffected.
 
+### HiDPI / Retina text
+
+On HiDPI displays (for example Chrome on macOS with a Retina screen), a 960 × 540 canvas scaled to fit the window blurs small text. `RENDER_SCALE` in `src/config.js` sizes the canvas backing store for the display's pixel density (capped at 4×), and every camera zooms by that factor while game code keeps using logical 960 × 540 coordinates. Text objects set `resolution: RENDER_SCALE`, so their offscreen canvases are rendered at the same density instead of being upscaled. `CameraRig` scales viewports and `toScreen` / `isOnScreen` for the same factor so the HUD and level stay aligned.
+
 ## Checks
 
 `test/camera.test.js` covers:

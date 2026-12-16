@@ -1,4 +1,4 @@
-import { CAMERA, HUD, VIEW, WORLD_VIEW } from '../config.js';
+import { CAMERA, HUD, RENDER_SCALE, VIEW, WORLD_VIEW } from '../config.js';
 import { boundingBox, followView, frameView } from './camera.js';
 import { SCREEN_DEPTH } from './depth.js';
 
@@ -18,8 +18,19 @@ export class CameraRig {
   constructor(scene, levelSize) {
     this.scene = scene;
     this.levelSize = levelSize;
-    this.world = scene.cameras.main.setViewport(0, HUD.top, WORLD_VIEW.w, WORLD_VIEW.h);
-    this.ui = scene.cameras.add(0, 0, VIEW.width, VIEW.height);
+    // Viewports are in backing-store pixels; camera zoom multiplies logical
+    // game coordinates by RENDER_SCALE so scenes keep laying out in VIEW px.
+    this.world = scene.cameras.main.setViewport(
+      0,
+      HUD.top * RENDER_SCALE,
+      WORLD_VIEW.w * RENDER_SCALE,
+      WORLD_VIEW.h * RENDER_SCALE,
+    );
+    this.world.setZoom(RENDER_SCALE);
+    this.world.centerOn(VIEW.width / 2, VIEW.height / 2);
+    this.ui = scene.cameras.add(0, 0, VIEW.width * RENDER_SCALE, VIEW.height * RENDER_SCALE);
+    this.ui.setZoom(RENDER_SCALE);
+    this.ui.centerOn(VIEW.width / 2, VIEW.height / 2);
     this.view = null;
   }
 
@@ -33,21 +44,28 @@ export class CameraRig {
     const target = frameView(box, this.levelSize, WORLD_VIEW, CAMERA);
     // The first frame (and after snap) jumps straight there.
     this.view = this.view ? followView(this.view, target, box, dt, this.levelSize, WORLD_VIEW, CAMERA) : target;
-    this.world.setZoom(this.view.zoom);
+    this.world.setZoom(this.view.zoom * RENDER_SCALE);
     this.world.centerOn(this.view.x, this.view.y);
     this.assignCameras();
   }
 
-  /** A level point's position on screen, in px. */
+  /** A level point's position on screen, in logical px. */
   toScreen(x, y) {
     const cam = this.world;
-    return { x: cam.x + (x - cam.worldView.x) * cam.zoom, y: cam.y + (y - cam.worldView.y) * cam.zoom };
+    return {
+      x: cam.x / RENDER_SCALE + (x - cam.worldView.x) * (cam.zoom / RENDER_SCALE),
+      y: cam.y / RENDER_SCALE + (y - cam.worldView.y) * (cam.zoom / RENDER_SCALE),
+    };
   }
 
-  /** True if a screen point is inside the world camera's part of the screen. */
+  /** True if a logical screen point is inside the world camera's part of the screen. */
   isOnScreen(x, y) {
     const cam = this.world;
-    return x >= cam.x && x <= cam.x + cam.width && y >= cam.y && y <= cam.y + cam.height;
+    const left = cam.x / RENDER_SCALE;
+    const top = cam.y / RENDER_SCALE;
+    const width = cam.width / RENDER_SCALE;
+    const height = cam.height / RENDER_SCALE;
+    return x >= left && x <= left + width && y >= top && y <= top + height;
   }
 
   /** Jump to the squares on the next update instead of easing, e.g. after a reset. */

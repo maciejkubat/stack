@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
-import { VIEW } from '../config.js';
+import { RENDER_SCALE, VIEW } from '../config.js';
 import { Title } from '../lobby/Title.js';
 import { cssColor } from '../render/color.js';
 import { drawMarker } from '../render/markers.js';
 
-const TEXT = { fontFamily: 'monospace', fontSize: '14px' };
+// resolution renders the text canvas at the backing-store density so it stays
+// sharp on HiDPI screens.
+const TEXT = { fontFamily: 'monospace', fontSize: '14px', resolution: RENDER_SCALE };
 // The logo: player 2's square standing on player 1's.
 const LOGO = { size: 48, y: 230, marker: 20 };
 const BLINK = 0.6; // s the prompt is shown, then hidden for as long
@@ -19,6 +21,8 @@ export class TitleScene extends Phaser.Scene {
   create() {
     this.playerInput = this.registry.get('playerInput');
     this.palettes = this.registry.get('palettes');
+    this.cameras.main.setZoom(RENDER_SCALE);
+    this.cameras.main.centerOn(VIEW.width / 2, VIEW.height / 2);
 
     // Debug / development: ?play skips the title and lobby with both players
     // on the keyboard, once: coming back here later (quitting, or after the
