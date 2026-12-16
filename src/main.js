@@ -33,6 +33,7 @@ const game = new Phaser.Game({
 const services = createServices();
 game.registry.set('playerInput', services.playerInput);
 game.registry.set('palettes', services.palettes);
+game.registry.set('progress', services.progress);
 
 // Exposed for debugging from the browser console.
 window.game = game;

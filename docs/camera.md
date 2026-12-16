@@ -33,7 +33,7 @@ The camera only affects drawing. It follows the drawn positions and the frame ti
 
 ## The readable limit
 
-**Levels fit within a limit that keeps squares readable:** every level must fit on screen at the minimum zoom, so the camera can always show both squares wherever they are. That is at most **50 × 25 tiles** (`MAX_LEVEL_TILES` in `src/levels/format.js`, worked out from the screen size and `minZoom`), and `validateLevel` rejects bigger maps. Every level so far is 30 × 16, one screen. So the camera mostly holds still on them, panning a little vertically, because 512 px of level is shown in 484 px. The test level **Big** (`?play&level=big`, 50 × 25, not in the run) is the largest allowed, for trying the camera.
+**Levels fit within a limit that keeps squares readable:** every level must fit on screen at the minimum zoom, so the camera can always show both squares wherever they are. That is at most **50 × 25 tiles** (`MAX_LEVEL_TILES` in `src/levels/format.js`, worked out from the screen size and `minZoom`), and `validateLevel` rejects bigger maps. Levels 1–14 are 30 × 16, one screen, so the camera mostly holds still on them, panning a little vertically because 512 px of level is shown in 484 px. Level 15 (Finale) is 40 × 16: the camera pans and zooms out a little to keep both squares in view as they cross it.
 
 ## Crisp drawing at any zoom
 

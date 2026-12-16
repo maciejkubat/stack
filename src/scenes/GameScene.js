@@ -47,9 +47,11 @@ export class GameScene extends Phaser.Scene {
   create(data = {}) {
     const params = new URLSearchParams(window.location.search);
     this.palettes = this.registry.get('palettes');
+    this.progress = this.registry.get('progress');
 
-    // The next level when moving on; else ?level=<name>; else the first level.
-    this.levelName = data.level || params.get('level') || DEFAULT_LEVEL;
+    // The next level when moving on; else ?level=<name>; else resume saved progress.
+    const savedLevel = this.progress ? this.progress.currentLevel() : DEFAULT_LEVEL;
+    this.levelName = data.level || params.get('level') || savedLevel;
     this.completed = false;
     this.level = this.loadChosenLevel(this.levelName);
     if (!this.level) return;
@@ -319,6 +321,7 @@ export class GameScene extends Phaser.Scene {
   // next level. After the last level, back to the title (US-6.1).
   completeLevel() {
     this.completed = true;
+    if (this.progress) this.progress.complete(this.levelName);
     const inRun = LEVEL_ORDER.includes(this.levelName);
     const next = inRun ? nextLevel(this.levelName) : LEVEL_ORDER[0];
     if (next) {

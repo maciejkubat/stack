@@ -43,12 +43,12 @@ test('the name comes from the file', () => {
   assert.equal(loadLevel(SMALL).name, 'Small');
 });
 
-test('the sandbox level file loads: spawns, exit and a checkpoint', () => {
-  const level = loadLevelFile('sandbox');
-  assert.equal(level.name, 'Sandbox');
+test('a progression level file loads: 01-move spawns, exit and dimensions', () => {
+  const level = loadLevelFile('01-move');
+  assert.equal(level.name, 'Move');
   assert.deepEqual(level.spawns, [{ x: 64, y: 448 }, { x: 128, y: 448 }]);
   assert.equal(level.exit.tiles.length, 2);
-  assert.equal(level.checkpoints.length, 1);
+  assert.equal(level.checkpoints.length, 0);
   assert.equal(level.tileMap.cols, 30);
   assert.equal(level.tileMap.rows, 16);
 });

@@ -4,7 +4,7 @@ import { mergeTiles } from '../src/render/mergeTiles.js';
 import { TileMap } from '../src/physics/TileMap.js';
 import { readLevelFile } from './levelFiles.js';
 
-const SANDBOX = readLevelFile('sandbox').map;
+const SANDBOX = readLevelFile('02-stack').map;
 
 /** Asserts the rectangles cover every solid tile exactly once and nothing else. */
 function assertExactCover(map, rects) {
@@ -52,7 +52,7 @@ test('scattered tiles are covered exactly', () => {
   assertExactCover(map, mergeTiles(map));
 });
 
-test('the sandbox level is covered exactly with far fewer rectangles than tiles', () => {
+test('a progression level is covered exactly with far fewer rectangles than tiles', () => {
   const map = TileMap.fromStrings(SANDBOX, 32);
   const rects = mergeTiles(map);
   assertExactCover(map, rects);

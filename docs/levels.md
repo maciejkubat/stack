@@ -7,11 +7,11 @@ Levels for US-7.3 (level format and editor workflow). Each level is one JSON fil
 ```json
 {
   "format": 1,
-  "name": "Sandbox",
+  "name": "Move",
   "map": [
     "##############################",
     "#............................#",
-    "#.1.2.....###.....C.......EE.#",
+    "#.1.2.....................EE.#",
     "##############################"
   ],
   "platforms": [
@@ -47,7 +47,7 @@ Outside the map, the columns to the left and right count as solid walls, and the
 
 ## Making a level
 
-1. Create `levels/<name>.json`, for example by copying `levels/sandbox.json`. The file name (without `.json`) is the level's id.
+1. Create `levels/<name>.json`, for example by copying `levels/01-move.json`. The file name (without `.json`) is the level's id.
 2. Draw the map with the legend above.
 3. Run the game (`npm run dev`) and open `http://localhost:5173/?play&level=<name>`. `?play` skips the lobby with both players on the keyboard. Add `&debug` to see tile outlines, the exit zone (magenta) and checkpoints (green).
 4. Save the file to reload the game with your changes.
@@ -57,7 +57,7 @@ New files in `levels/` are picked up automatically (`src/levels/index.js` bundle
 
 ## Level order and completing a level
 
-The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Pits (`pits`), Low Ceiling (`ceiling`), The Wall (`wall`), The Gap (`gap`), then Hazards (`hazards`), Sandbox (`sandbox`) and Big (`big`, the camera test). Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order.
+The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: 01 Move, 02 Stack, 03 Carry, 04 Dismount, 05 Swap, 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split, 11 Wobble, 12 Ferry, 13 Switchback, 14 Tower and 15 Finale. Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order. Progress is saved between sessions by `ProgressStore`; the run resumes at the first uncompleted level.
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
 - **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows a banner, "<level>: complete!" with the next level's name, and 1.5 s later the next level starts (`LEVEL_FLOW.completeDelay` in `src/config.js`).
@@ -70,11 +70,11 @@ Saving progress is T-4.3.5, and the full level-complete screen is US-6.3.
 The code is in `src/gameplay/restart.js` and `src/gameplay/respawn.js`, and the settings in `RESTART` in `src/config.js`.
 
 - **Restart:** either player holds their restart button (R, Backspace, or Back) for 0.5 s (`RESTART.holdTime`) and the level resets: both squares back at their spawns, checkpoints forgotten. A tap does nothing, so a stray press can't wipe out the pair's progress. After a restart the button must be let go before it counts again, so holding on doesn't restart over and over. If both hold, it restarts once.
-- **Checkpoints are per square:** a square standing at a flag (on the ground, touching its tile) makes it *its* checkpoint, the last one it stood at. Jumping past a flag doesn't count. Per square, so a square can't skip a challenge by respawning at a flag only its partner has reached: in a level like The Gap, the first across would otherwise bring the other over for free.
+- **Checkpoints are per square:** a square standing at a flag (on the ground, touching its tile) makes it *its* checkpoint, the last one it stood at. Jumping past a flag doesn't count. Per square, so a square can't skip a challenge by respawning at a flag only its partner has reached.
 - **Falling out:** a square whose top is 32 px below the bottom of the map (`RESTART.fallMargin`) has fallen out. It respawns at its checkpoint, standing still. If it hasn't reached one yet, the level resets for both, which is always a safe place to start again from.
 - **Where it respawns:** on the flag's tile. If the partner is standing there, on top of the partner; if that is blocked too, beside the flag, else the first free spot above it.
 
-Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. The level **Pits** (`?play&level=pits`, now the first in the run) has a checkpoint between two pits.
+Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. Level 06 Spikes has checkpoints between its spikes; 09 Gauntlet and 12–15 use them after hazards and platforms.
 
 ## Hazards (US-4.5)
 
@@ -84,17 +84,13 @@ Full details are in [hazards.md](hazards.md). In a level file:
 - **Pressure buttons and doors:** put `B` for a button (in an empty tile directly above `#`) and `D` for a door tile. Doors are solid until any button has a grounded square standing on it. With two buttons (one either side of a door, for example), either one holds the doors open; this lets the pair split up: one holds a button while the other goes through, then the second holds a button on the far side. A door stays open while a square overlaps its tile, so it never closes on a player.
 - **Moving platforms:** add a `platforms` list. Each platform is `{ "x": col, "y": row, "w": tilesWide, "dx": tilesRight, "dy": tilesDown, "period": seconds }`, with optional `"phase": 0..1`. It starts at the top-left tile `(x, y)`, moves back and forth to `(x + dx, y + dy)`, and takes `period` seconds for one full round trip. It eases in and out at both ends, carries whole stacks standing on it, and counts as ground but not as a partner (normal jump height, no wobble). If a square stands in its way, the platform waits rather than overlapping it.
 
-`levels/hazards.json` has all four hazards and is part of `LEVEL_ORDER` after The Gap; it can also be opened directly with `?play&level=hazards`. Add hazards to real levels in T-4.3.3.
+Levels 06–10 teach the hazards and doors: `06-spikes`, `07-platform`, `08-doors`, `09-gauntlet` and `10-split`. Levels 12–15 combine them with tunnels and walls.
 
 ### Checks
 
-`test/restart.test.js` covers the hold: the exact step it fires on, either player, a tap or early release doing nothing, no repeat while held on, and one restart when both hold. `test/respawn.test.js` runs the real physics: a square falling after standing at a flag respawns there standing still, one that never reached a flag resets the level (also in The Gap), only standing at a flag counts, the last flag wins, each square has its own, respawning on top of or beside a partner, both falling at once, and links with the partner (drop-off, pull-up, pass-through) undone. It also checks that the Pits level is fair: a square can run and jump both pits alone.
+`test/restart.test.js` covers the hold: the exact step it fires on, either player, a tap or early release doing nothing, no repeat while held on, and one restart when both hold. `test/respawn.test.js` runs the real physics: a square falling after standing at a flag respawns there standing still, one that never reached a flag resets the level (also in 07-platform), only standing at a flag counts, the last flag wins, each square has its own, respawning on top of or beside a partner, both falling at once, and links with the partner (drop-off, pull-up, pass-through) undone.
 
-Browser checks, with real key presses:
-
-- **Restart:** holding R for 0.25 s showed the bar half full and moved nothing, and letting go did nothing. Holding again reset the level 485 ms after the key went down. Still holding R afterwards, player 2 walked away and the level didn't reset again.
-- **Respawn (Pits):** player 2 walked past the flag, which raised a pennant in player 2's color, fell out of the second pit at x 634, and came back standing on the flag at (416, 448).
-- **Reset on a fall:** player 1, with no checkpoint, walked into the first pit. The level reset: both squares back at their spawns and the flag lowered again.
+Browser checks, with real key presses, confirmed the restart bar/hold timing, checkpoint flags raising in player colors, respawning at the flag, and a fall before any checkpoint resetting the level.
 
 ## What the game draws
 
@@ -121,7 +117,7 @@ The game always loads through `parseLevel` (`src/levels/validateLevel.js`), whic
 
 `validateLevel` lists **every** problem in a file, in plain words, so a broken level can be fixed in one go. Positions count from 1, as a text editor shows them. It checks that:
 
-- the file is a JSON object with only the fields `format`, `name` and `map` (so a typo like `nmae` is caught)
+- the file is a JSON object with only the fields `format`, `name`, `map` and optional `platforms` (so a typo like `nmae` is caught)
 - `format` is 1, and `name` is a non-empty string
 - `map` is a non-empty list of strings, with every row the same width, and at most 50 × 25 tiles
 - every map character is in the legend (the first ten unknown ones are listed, the rest counted)
@@ -153,9 +149,9 @@ Level levels/zz-broken.json has 5 problems:
 
 ### Checks
 
-`test/levelFormat.test.js`, `test/loadLevel.test.js` and `test/validateLevel.test.js` cover the legend, the sandbox conversion (same terrain and spawn positions as the old hard-coded sandbox), loading (tile map, spawns, exit, checkpoints), and each validation rule with its exact message.
+`test/levelFormat.test.js`, `test/loadLevel.test.js` and `test/validateLevel.test.js` cover the legend, loading (tile map, spawns, exit, checkpoints and hazards), and each validation rule with its exact message. `test/validateLevel.test.js` also checks that all 15 files in `levels/` are valid.
 
-Browser checks in the running game: the sandbox loads from its file, with the exit and checkpoint marked in the debug overlay. A new file added to `levels/` while the game was running was playable straight away with `?level=`, including stacked spawns (`2` above `1`), which start the players as a stack. A broken file showed its five problems on screen, an unknown name listed the existing levels, and a JSON syntax error showed Vite's overlay naming the file and position.
+Browser checks in the running game confirmed that level files load with the exit, checkpoints and hazards marked in the debug overlay, that stacked spawns (`2` above `1`) start the players as a stack, and that broken files show their problems on screen or in Vite's overlay.
 
 ## Designing with the rules of movement
 
@@ -172,18 +168,26 @@ A gap of exactly one tile in height lets one square through but scrapes a top sq
 
 **Both players have to get through.** The boost only ever gets the *top* player past an obstacle: the other one is left alone with no one to stand on. So any wall or gap that needs a stack must also let the first player across pull the second one up (a ledge they can stand near the edge of, with the wall face below it). A flat gap that's too wide can't be done by both: give the far side a wall face to be pulled up.
 
-## Test levels (US-4.2)
+## The 15 progression levels (US-4.3)
 
-Three levels, each built around one idea. `test/testLevels.test.js` checks in the real physics that each can be solved by the pair, and that it needs the intended move. The scripted solutions are in `test/levelSolvers.js`. `test/progress.test.js` checks that each solution completes its level by the US-4.1 rule, and not before both squares are in.
+`test/levelSolvers.js` plays every level in the real physics (including hazards, doors, checkpoints and wobble) with a scripted co-op solution. `test/testLevels.test.js` checks the key mechanic of each lesson, and `test/progress.test.js` checks that every level is solved without dying and completes only when both squares are in the exit.
 
-| Level | File | The obstacle | Solution | What the tests prove |
-|---|---|---|---|---|
-| The Wall | `wall.json` | A 4-tile wall, the exit on top | Player 2 stands against the wall, player 1 climbs on and jumps off boosted onto the top, steps back from the edge and reaches down, and player 2 jumps against the wall to be pulled up | Solved together. Neither player gets up alone in any of about 160 run-and-jump attempts each. Without the pull-up, player 2 can't follow. |
-| The Gap | `gap.json` | A 3-tile bottomless pit, the far side 3 tiles higher | As The Wall, from the pit's edge: player 1 boosts across, then player 2 takes a run-up, jumps into the far wall and is pulled up | Solved together. Neither player gets across alone in any of about 130 attempts each. Walking into the pit falls out of the level. |
-| Low Ceiling | `ceiling.json` | The players start stacked, and the only way on is a 1-tile-high tunnel | Player 2 drops off (down + jump), then both walk through | Solved after a drop. A stack walking in never gets inside the tunnel: the top is scraped off at its mouth. |
+| # | File | Name | Teaches / combines |
+|---|---|---|---|
+| 1 | `01-move.json` | Move | Both walk to the exit. |
+| 2 | `02-stack.json` | Stack | 4-tile wall: jump off the partner, then pull the partner up. |
+| 3 | `03-carry.json` | Carry | Start stacked and carry the partner up a 1-tile step. |
+| 4 | `04-dismount.json` | Dismount | Start stacked; drop off to pass through a 1-tile-high tunnel. |
+| 5 | `05-swap.json` | Swap | Drop off at a tunnel, then restack with the other square on top for a wall. |
+| 6 | `06-spikes.json` | Spikes | Jump three floor spikes; checkpoints save progress. |
+| 7 | `07-platform.json` | Platform | Wait for and ride a moving platform across a pit. |
+| 8 | `08-doors.json` | Doors | Split up: press each of two buttons in turn to hold a 5-tile door open. |
+| 9 | `09-gauntlet.json` | Gauntlet | Spike, moving platform over a pit, then a double spike. |
+| 10 | `10-split.json` | Split | A spike before the two-button door split. |
+| 11 | `11-wobble.json` | Wobble | Carry the stack up three steps with wobble on. |
+| 12 | `12-ferry.json` | Ferry | Cross two moving platforms with a low tunnel between. |
+| 13 | `13-switchback.json` | Switchback | Button/door split, then restack to boost and pull up a 4-tile wall. |
+| 14 | `14-tower.json` | Tower | Ride a vertical moving platform up to a high ledge. |
+| 15 | `15-finale.json` | Finale | Spikes, moving platform, button/door split, then boost and pull up. |
 
-Browser check: each solution's inputs were recorded from the Node simulation and replayed as key presses in the running game (`?play&level=<name>`). All three ended with both squares in the exit, at exactly the same positions as in Node, down to the last decimal.
-
-Run check: replaying all three solutions in a row from `?play`, each level completed, showed its banner and loaded the next (ceiling, wall, gap), and after the all-done banner the run started over at ceiling, with the counter back at `exit 0/2` each time.
-
-Play one directly with `?play&level=wall`, `?play&level=gap` or `?play&level=ceiling`. Choosing levels in the game is US-4.6.
+All 15 level files are in `LEVEL_ORDER`; progress is saved by `ProgressStore` (`src/levels/ProgressStore.js`) in local storage as JSON, and the run resumes at the first uncompleted level. Choosing levels from a grid is US-4.6.

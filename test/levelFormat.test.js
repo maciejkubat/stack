@@ -1,35 +1,9 @@
-// T-7.3.1: the level file format, and the sandbox converted to it.
+// T-7.3.1: the level file format and the legend.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FORMAT_VERSION, TILES, TILE_NAMES } from '../src/levels/format.js';
-
-// The sandbox as it was hard-coded before the level format (src/levels/sandbox.js),
-// kept as the reference for checking the conversion.
-const SANDBOX = [
-  '##############################',
-  '#............................#',
-  '#............................#',
-  '#............................#',
-  '#............................#',
-  '#.........######.............#',
-  '#............................#',
-  '#............................#',
-  '#...................#........#',
-  '#......####.........#........#',
-  '#...................#........#',
-  '#...................#....###.#',
-  '#............................#',
-  '#..........##................#',
-  '#.........###................#',
-  '##############################',
-];
-const SANDBOX_SPAWNS = [
-  { x: 64, y: 448 },
-  { x: 128, y: 448 },
-];
-
-const sandbox = JSON.parse(readFileSync(new URL('../levels/sandbox.json', import.meta.url), 'utf8'));
+import { levelNames } from './levelFiles.js';
 
 test('the legend has a name for every tile character, and no character is used twice', () => {
   const chars = Object.values(TILES);
@@ -40,24 +14,20 @@ test('the legend has a name for every tile character, and no character is used t
   }
 });
 
-test('sandbox.json uses the current format', () => {
-  assert.equal(sandbox.format, FORMAT_VERSION);
-  assert.equal(sandbox.name, 'Sandbox');
-  assert.ok(Array.isArray(sandbox.map));
+test('every level file uses the current format, name and map fields', () => {
+  for (const name of levelNames()) {
+    const data = JSON.parse(readFileSync(new URL(`../levels/${name}.json`, import.meta.url), 'utf8'));
+    assert.equal(data.format, FORMAT_VERSION, name);
+    assert.equal(typeof data.name, 'string', name);
+    assert.ok(data.name.length > 0, name);
+    assert.ok(Array.isArray(data.map) && data.map.length > 0, name);
+    assert.ok(data.map.every((row) => typeof row === 'string'), name);
+  }
 });
 
-test('sandbox.json has the same terrain as the old sandbox (markers aside)', () => {
-  const markers = new RegExp(`[${TILES.SPAWN_1}${TILES.SPAWN_2}${TILES.EXIT}${TILES.CHECKPOINT}]`, 'g');
-  assert.deepEqual(
-    sandbox.map.map((row) => row.replace(markers, TILES.EMPTY)),
-    SANDBOX,
-  );
-});
-
-test('sandbox.json spawns are where the old sandbox spawned the players', () => {
-  const find = (ch) => {
-    const row = sandbox.map.findIndex((r) => r.includes(ch));
-    return { x: sandbox.map[row].indexOf(ch) * 32, y: row * 32 };
-  };
-  assert.deepEqual([find(TILES.SPAWN_1), find(TILES.SPAWN_2)], SANDBOX_SPAWNS);
+test('01-move is the first level in the format', () => {
+  const data = JSON.parse(readFileSync(new URL('../levels/01-move.json', import.meta.url), 'utf8'));
+  assert.equal(data.name, 'Move');
+  assert.equal(data.map.length, 16);
+  assert.ok(data.map.every((row) => row.length === 30));
 });

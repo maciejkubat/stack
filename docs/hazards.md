@@ -70,4 +70,4 @@ A moving platform is a kinematic body (`isPlatform: true`, id 101+) added to the
 
 `test/validateLevel.test.js` and `test/loadLevel.test.js` cover the new tile symbols, the optional `platforms` list, every validation error message, and loading spikes/buttons/doors/platforms into px data and a solid-closed `TileMap`.
 
-`levels/hazards.json` contains all four hazards (`?play&level=hazards`), is validated by `npm run levels` and the level-file test, and is part of `LEVEL_ORDER`.
+Levels 06–10 teach hazards and doors (`06-spikes`, `07-platform`, `08-doors`, `09-gauntlet`, `10-split`); levels 12–15 combine them with walls, tunnels and moving platforms. All are validated by `npm run levels` and tested with scripted physics solutions in `test/levelSolvers.js`.

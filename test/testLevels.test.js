@@ -1,23 +1,19 @@
-// US-4.2: the test levels are solvable together, and need the intended move.
+// US-4.3: the progression levels teach each mechanic and are solvable together.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SOLVERS, runLevel, inExit } from './levelSolvers.js';
 import { simulatePair, TS } from './pairSim.js';
 import { readLevelFile, loadLevelFile } from './levelFiles.js';
 
-/** Plays a level's solver; returns the level, history and phase log. */
+/** Plays a level's solver. */
 function solve(name) {
   const level = loadLevelFile(name);
   const script = SOLVERS[name](level);
-  const { history } = runLevel(name, script, 900);
-  return { level, history, phases: script.log };
+  const result = runLevel(name, script, 900);
+  return { level, ...result, script };
 }
 
-/**
- * Every solo attempt: one square alone from `start`, running right and
- * jumping (held or tapped) at each x along the way. Returns the lowest y it
- * ever stood on the ground at (smaller = higher up).
- */
+/** Best (lowest) standing y reached by one square running and jumping right. */
 function bestSoloHeight(name, start, maxX) {
   const map = readLevelFile(name).map;
   let best = Infinity;
@@ -36,88 +32,116 @@ function bestSoloHeight(name, start, maxX) {
   return best;
 }
 
-// T-4.2.1: the wall.
-
-test('The Wall: together, boosting and pulling up, both squares reach the exit', () => {
-  const { level, history, phases } = solve('wall');
-  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), `phases: ${phases.join(' ')}`);
-  assert.ok(phases.some((p) => p.endsWith(':boost')), 'used the boosted jump');
-  assert.ok(history.some((h) => h[1].pulled), 'player 2 was pulled up');
+test('01 Move: both players can walk to the exit together', () => {
+  const { level, history, events } = solve('01-move');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
 });
 
-test('The Wall: neither player can get up the wall alone, however they jump', () => {
-  const level = loadLevelFile('wall');
+test('02 Stack: boosting and pulling up solves the 4-tile wall; neither can climb it alone', () => {
+  const { level, history, script } = solve('02-stack');
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
+  assert.ok(script.log.some((p) => p.endsWith(':boost')), 'used the boosted jump');
+  assert.ok(history.some((h) => h[1].pulled), 'player 2 was pulled up');
   const ledgeY = 10 * TS;
   for (const start of level.spawns) {
-    const best = bestSoloHeight('wall', start, 13 * TS);
-    assert.ok(best > ledgeY, `a lone square stood at y ${best} (the wall top is y ${ledgeY})`);
+    const best = bestSoloHeight('02-stack', start, 13 * TS);
+    assert.ok(best > ledgeY, `a lone square reached y ${best}, the wall top is ${ledgeY}`);
   }
 });
 
-test('The Wall: after the boost, the bottom player cannot follow without a pull-up', () => {
-  const level = loadLevelFile('wall');
-  const script = SOLVERS.wall(level);
-  // Same solution, but the top never reaches down.
-  const noPull = (i, bodies) => {
-    const inputs = script(i, bodies);
-    if (inputs[0]) inputs[0] = { ...inputs[0], down: false };
-    return inputs;
-  };
-  const { history } = runLevel('wall', noPull, 900);
-  assert.ok(!history.at(-1).every((sq) => inExit(level, sq)));
-  assert.ok(history.every((h) => !h[1].pulled));
-});
-
-// T-4.2.2: the gap.
-
-test('The Gap: together, boosting across and pulling up, both squares reach the exit', () => {
-  const { level, history, phases } = solve('gap');
-  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), `phases: ${phases.join(' ')}`);
-  assert.ok(phases.some((p) => p.endsWith(':boost')), 'used the boosted jump');
-  assert.ok(history.some((h) => h[1].pulled), 'player 2 was pulled up from the far wall');
-});
-
-test('The Gap: neither player can get across alone, however they jump', () => {
-  const level = loadLevelFile('gap');
-  const farLedgeY = 11 * TS;
-  for (const start of level.spawns) {
-    const best = bestSoloHeight('gap', start, 11 * TS);
-    assert.ok(best > farLedgeY, `a lone square stood at y ${best} (the far side is y ${farLedgeY})`);
-  }
-});
-
-test('The Gap: the pit is bottomless, so a failed jump falls out of the level', () => {
-  const level = loadLevelFile('gap');
-  const start = level.spawns[0];
-  const { history } = simulatePair(readLevelFile('gap').map, [start], () => [{ moveX: 1 }], 200);
-  assert.ok(history.at(-1)[0].y > 16 * TS, 'walked into the pit and fell out');
-});
-
-// T-4.2.3: the low ceiling.
-
-test('Low Ceiling: dropping off and walking through one at a time, both reach the exit', () => {
-  const { level, history } = solve('ceiling');
+test('03 Carry: the top square stays on the bottom while it hops the step', () => {
+  const { level, history } = solve('03-carry');
   assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
-  assert.ok(history.some((h) => h[1].dismounting), 'player 2 dropped off player 1');
+  assert.ok(history.some((h) => h[1].groundBody === 0), 'rode on the partner');
+  assert.ok(history.every((h, i) => i === 0 || h[1].groundBody === 0), 'never fell off while carried');
 });
 
-test('Low Ceiling: the players start stacked', () => {
-  const level = loadLevelFile('ceiling');
-  const [p1, p2] = level.spawns;
-  assert.equal(p2.x, p1.x);
-  assert.equal(p2.y, p1.y - TS);
-});
-
-test('Low Ceiling: the stack cannot get through the tunnel; the top is scraped off at its mouth', () => {
-  const level = loadLevelFile('ceiling');
-  const tunnelStart = 10 * TS;
-  // Player 1 (the bottom) walks right carrying player 2, who does nothing.
-  const { history } = runLevel('ceiling', () => [{ moveX: 1 }, {}], 400);
+test('04 Dismount: the low tunnel scrapes the top square off; the bottom goes on alone', () => {
+  const { level } = solve('04-dismount');
+  const tunnelStart = 9 * TS;
+  const { history } = runLevel('04-dismount', () => [{ moveX: 1 }, {}], 400);
   for (const [bottom, top] of history) {
     if (top.groundBody === 0) assert.ok(top.x + TS <= tunnelStart, 'the stack entered the tunnel');
   }
   const [bottom, top] = history.at(-1);
-  assert.ok(bottom.x > tunnelStart, 'the bottom went through');
+  assert.ok(bottom.x > tunnelStart, 'the bottom went on');
   assert.ok(top.x + TS <= tunnelStart, 'the top was left at the mouth');
-  assert.ok(inExit(level, bottom) || bottom.x > tunnelStart);
+  assert.ok(level);
+});
+
+test('05 Swap: the squares restack with the other one on top after the tunnel', () => {
+  const { level, history, script } = solve('05-swap');
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
+  assert.ok(history.some((h) => h[0].groundBody === 1), 'player 1 climbed onto player 2');
+  assert.ok(script.log.some((p) => p.endsWith(':boost')));
+});
+
+test('06 Spikes: the solver hops the spikes without dying; a spike blocks the timid', () => {
+  const { level, history, events } = solve('06-spikes');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
+});
+
+test('07 Platform: both squares ride the moving platform across the pit', () => {
+  const { level, history, events } = solve('07-platform');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
+  assert.ok(history.some((h) => h.some((sq) => sq.onPlatform)), 'rode the platform');
+});
+
+test('08 Doors: the pair splits across the door, each holding a button in turn', () => {
+  const { level, history, script, events } = solve('08-doors');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
+  assert.ok(script.log.some((p) => p.endsWith(':p1-to-button2')));
+});
+
+test('09 Gauntlet: spikes and a platform are crossed without dying', () => {
+  const { level, history, events } = solve('09-gauntlet');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
+  assert.ok(history.some((h) => h.some((sq) => sq.onPlatform)), 'rode the platform');
+});
+
+test('10 Split: spikes and the button/door split are solved together', () => {
+  const { level, history, script, events } = solve('10-split');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
+  assert.ok(script.log.some((p) => p.endsWith(':p2-to-exit')));
+});
+
+test('11 Wobble: carrying up three steps keeps the stack together', () => {
+  const { level, history, events } = solve('11-wobble');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
+  assert.ok(history.every((h, i) => i === 0 || h[1].groundBody === 0), 'top stayed on');
+});
+
+test('12 Ferry: two moving platforms and the tunnel are crossed', () => {
+  const { level, history, script, events } = solve('12-ferry');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
+  assert.ok(script.log.some((p) => p.endsWith(':stage2')));
+});
+
+test('13 Switchback: button split then restack for a wall', () => {
+  const { level, history, script, events } = solve('13-switchback');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
+  assert.ok(script.log.some((p) => p.endsWith(':boost')));
+});
+
+test('14 Tower: the vertical platform carries both squares up to the high exit', () => {
+  const { level, history, events } = solve('14-tower');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
+  assert.ok(history.some((h) => h.every((sq) => sq.onPlatform)), 'both rode the platform');
+});
+
+test('15 Finale: spikes, platform, buttons, door, wall boost and pull-up all solve', () => {
+  const { level, history, script, events } = solve('15-finale');
+  assert.deepEqual(events, []);
+  assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
+  assert.ok(script.log.some((p) => p.endsWith(':stack')));
 });

@@ -5,8 +5,8 @@ import { World, overlaps } from '../src/physics/World.js';
 import { createBody } from '../src/physics/Body.js';
 import { readLevelFile, loadLevelFile } from './levelFiles.js';
 
-const SANDBOX = readLevelFile('sandbox').map;
-const SANDBOX_SPAWNS = loadLevelFile('sandbox').spawns;
+const SANDBOX = readLevelFile('01-move').map;
+const SANDBOX_SPAWNS = loadLevelFile('01-move').spawns;
 
 const TS = 32;
 const DT = 1 / 60;
@@ -175,7 +175,7 @@ test('stress: 12 bodies never overlap each other or tiles', () => {
   }
 });
 
-test('sandbox: two launched squares end up side by side without overlapping', () => {
+test('01-move: two launched squares end up side by side without overlapping', () => {
   const world = makeWorld(SANDBOX);
   const launched = [
     { x: 64, y: 64, vx: 260, vy: 0 },
@@ -191,7 +191,7 @@ test('sandbox: two launched squares end up side by side without overlapping', ()
   assert.equal(Math.abs(p1.x - p2.x), 32);
 });
 
-test('sandbox spawns: two players start on the ground, free of tiles and each other', () => {
+test('01-move spawns: two players start on the ground, free of tiles and each other', () => {
   const world = makeWorld(SANDBOX);
   assert.equal(SANDBOX_SPAWNS.length, 2);
   SANDBOX_SPAWNS.forEach((s, i) => world.addBody(createBody({ ...s, id: i + 1 })));

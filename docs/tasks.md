@@ -146,14 +146,16 @@ Notes: the lean is a damped spring kicked by the bottom square's change in speed
 - [x] T-4.5.3 Pressure buttons and doors.
 - [x] T-4.5.4 Add the hazards to the level format and validate.
 
-Notes: see docs/hazards.md. Spikes are `^` map tiles and kill on overlap, reusing the checkpoint/reset rule; moving platforms are optional `"platforms"` entries that ping-pong smoothly and carry whole stacks; `B` buttons open all `D` doors while a square stands on any button, and a door will not close on a square in its doorway. `levels/hazards.json` has all four hazards and is in `LEVEL_ORDER` (also `?play&level=hazards`). Authoring levels 6–10 with them is still T-4.3.3.
+Notes: see docs/hazards.md. Spikes are `^` map tiles and kill on overlap, reusing the checkpoint/reset rule; moving platforms are optional `"platforms"` entries that ping-pong smoothly and carry whole stacks; `B` buttons open all `D` doors while a square stands on any button, and a door will not close on a square in its doorway. The hazards are used in levels 06–10 and 12–15.
 
 ### US-4.3 Level progression
-- [ ] T-4.3.1 Define the level order list. (Started: `LEVEL_ORDER` in `src/levels/progress.js` holds the three test levels; the real tutorial order comes with T-4.3.2.)
-- [ ] T-4.3.2 Author levels 1 to 5 (tutorial: move, stack, carry, dismount, swap).
-- [ ] T-4.3.3 Author levels 6 to 10 (hazards and doors).
-- [ ] T-4.3.4 Author levels 11 to 15 (wobble and combined challenges).
-- [ ] T-4.3.5 Save and load progress to a local file.
+- [x] T-4.3.1 Define the level order list.
+- [x] T-4.3.2 Author levels 1 to 5 (tutorial: move, stack, carry, dismount, swap).
+- [x] T-4.3.3 Author levels 6 to 10 (hazards and doors).
+- [x] T-4.3.4 Author levels 11 to 15 (wobble and combined challenges).
+- [x] T-4.3.5 Save and load progress to a local file.
+
+Notes: the 15 levels are `levels/01-move.json` through `levels/15-finale.json`, all listed in `LEVEL_ORDER` in `src/levels/progress.js`. Tutorial: 01 Move, 02 Stack (boost + pull-up), 03 Carry (stacked hop), 04 Dismount (low tunnel), 05 Swap (dismount then restack with the other on top). Hazards: 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split. Combined: 11 Wobble (three carry steps), 12 Ferry (two platforms + tunnel), 13 Switchback (button split + wall), 14 Tower (vertical platform), 15 Finale (spikes, platform, buttons/door, wall boost + pull-up). `test/levelSolvers.js` plays every level with the real physics and hazards; `test/testLevels.test.js` checks the key mechanic of each lesson; `test/progress.test.js` verifies all 15 solve without dying and complete only with both squares in the exit. Progress is saved in `ProgressStore` (`src/levels/ProgressStore.js`) as JSON in local storage under `stack.progress`, with `serialize()`/`loadSerialized()` for a local progress file; the game resumes at the first uncompleted level and unlocks levels in order.
 
 ### US-4.6 Level select
 - [ ] T-4.6.1 Build a grid screen showing the locked and unlocked levels.

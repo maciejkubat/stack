@@ -6,6 +6,8 @@ import { PALETTES } from './config.js';
 import { InputManager } from './input/InputManager.js';
 import { KeyboardState } from './input/KeyboardDevice.js';
 import { PaletteStore } from './render/PaletteStore.js';
+import { LEVEL_ORDER } from './levels/progress.js';
+import { ProgressStore } from './levels/ProgressStore.js';
 
 // localStorage can be missing or throw (privacy settings); then the palette
 // choice just isn't remembered.
@@ -24,8 +26,10 @@ export function createServices() {
     getGamepads: () => (navigator.getGamepads ? navigator.getGamepads() : []),
   });
   keyboard.attach(window, playerInput.keyboardCodes());
+  const storage = browserStorage();
   return {
     playerInput,
-    palettes: new PaletteStore(PALETTES, browserStorage()),
+    palettes: new PaletteStore(PALETTES, storage),
+    progress: new ProgressStore(LEVEL_ORDER, storage),
   };
 }

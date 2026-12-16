@@ -67,8 +67,8 @@ test('a square that falls without having reached a checkpoint resets the level',
   assert.equal(players[0].checkpointState.index, null, 'walking away from a flag never touched it');
 });
 
-test('in The Gap (no checkpoints), walking into the pit resets the level', () => {
-  const { results } = play(readLevelFile('gap').map, () => [{}, { moveX: 1 }], 240);
+test('in 07-platform (a pit before any checkpoint), walking into the pit resets the level', () => {
+  const { results } = play(readLevelFile('07-platform').map, () => [{}, { moveX: 1 }], 240);
   assert.ok(results.length > 0, 'fell out');
   assert.equal(results[0][1], 'reset');
 });
@@ -162,14 +162,4 @@ test('falling out means the top is fallMargin below the map bottom', () => {
   const { tileMap } = pitLevel(ROW_PAST_FLAG); // bottom at 256 px
   assert.equal(hasFallenOut({ y: 256 + RESTART.fallMargin - 1 }, tileMap, RESTART.fallMargin), false);
   assert.equal(hasFallenOut({ y: 256 + RESTART.fallMargin }, tileMap, RESTART.fallMargin), true);
-});
-
-test('Pits (the checkpoint test level): a square can run and jump both pits alone', () => {
-  const rows = readLevelFile('pits').map;
-  // Player 2 runs right, jumping just before each pit's edge (x 224 and 576).
-  const jumpAt = (x) => (x > 196 && x < 224) || (x > 548 && x < 576);
-  const { results, players } = play(rows, (i, bodies) => [{}, { moveX: 1, jump: jumpAt(bodies[1].x) }], 240);
-  assert.deepEqual(results, [], 'never fell');
-  assert.equal(players[1].checkpointState.index, 0, 'passed the flag');
-  assert.ok(players[1].body.x > 672, 'past the second pit');
 });

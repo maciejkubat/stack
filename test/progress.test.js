@@ -1,11 +1,11 @@
-// US-4.1: winning a level, and moving on to the next one.
+// US-4.1, US-4.3: winning a level, moving on, and the 15-level order.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVEL_ORDER, nextLevel, isInExit, countInExit, isLevelComplete } from '../src/levels/progress.js';
 import { SOLVERS, runLevel } from './levelSolvers.js';
 import { levelNames, loadLevelFile } from './levelFiles.js';
 
-const level = loadLevelFile('wall'); // exit bounds x 800..928, y 288..352
+const level = { exit: { bounds: { x: 800, y: 288, w: 128, h: 64 } } };
 const sq = (x, y, onGround = true) => ({ x, y, w: 32, h: 32, onGround });
 
 test('a square standing with its center inside the exit zone is in', () => {
@@ -29,11 +29,12 @@ test('a stack standing in the exit counts as both in', () => {
   assert.equal(isLevelComplete(level, [sq(832, 320), sq(832, 288)]), true);
 });
 
-test('every level with a scripted solution is completed, and not before both are in', () => {
-  for (const name of Object.keys(SOLVERS)) {
-    assert.ok(LEVEL_ORDER.includes(name), `${name} has a solver but is not in LEVEL_ORDER`);
+test('every progression level has a scripted solution, and is completed only when both are in', () => {
+  assert.deepEqual(Object.keys(SOLVERS).sort(), LEVEL_ORDER.slice().sort());
+  for (const name of LEVEL_ORDER) {
     const lvl = loadLevelFile(name);
-    const { history } = runLevel(name, SOLVERS[name](lvl), 900);
+    const { history, events } = runLevel(name, SOLVERS[name](lvl), 900);
+    assert.deepEqual(events, [], `${name}: the scripted solution should not die or reset`);
     const doneAt = history.findIndex((h) => isLevelComplete(lvl, h.map((s) => ({ ...s, w: 32, h: 32 }))));
     assert.ok(doneAt > 0, `${name} never completed`);
     const counts = history.slice(0, doneAt).map((h) => countInExit(lvl, h.map((s) => ({ ...s, w: 32, h: 32 }))));
@@ -41,17 +42,31 @@ test('every level with a scripted solution is completed, and not before both are
   }
 });
 
-test('the level order: all level files are called, no repeats, and nextLevel walks it to the end', () => {
+test('the 15-level order: every level file is called, no repeats, and nextLevel walks it', () => {
   const files = levelNames().sort();
+  assert.equal(LEVEL_ORDER.length, 15, 'US-4.3 needs 15 levels');
   assert.deepEqual(LEVEL_ORDER.slice().sort(), files, 'every level file must be in LEVEL_ORDER');
   assert.equal(new Set(LEVEL_ORDER).size, LEVEL_ORDER.length);
-  assert.deepEqual(LEVEL_ORDER, ['pits', 'ceiling', 'wall', 'gap', 'hazards', 'sandbox', 'big']);
-  assert.equal(nextLevel('pits'), 'ceiling');
-  assert.equal(nextLevel('ceiling'), 'wall');
-  assert.equal(nextLevel('wall'), 'gap');
-  assert.equal(nextLevel('gap'), 'hazards');
-  assert.equal(nextLevel('hazards'), 'sandbox');
-  assert.equal(nextLevel('sandbox'), 'big');
-  assert.equal(nextLevel('big'), null, 'the last level has no next');
+  assert.deepEqual(LEVEL_ORDER, [
+    '01-move',
+    '02-stack',
+    '03-carry',
+    '04-dismount',
+    '05-swap',
+    '06-spikes',
+    '07-platform',
+    '08-doors',
+    '09-gauntlet',
+    '10-split',
+    '11-wobble',
+    '12-ferry',
+    '13-switchback',
+    '14-tower',
+    '15-finale',
+  ]);
+  for (let i = 0; i < LEVEL_ORDER.length - 1; i++) {
+    assert.equal(nextLevel(LEVEL_ORDER[i]), LEVEL_ORDER[i + 1]);
+  }
+  assert.equal(nextLevel(LEVEL_ORDER.at(-1)), null, 'the last level has no next');
   assert.equal(nextLevel('unknown'), null, 'a level not in the run has no next');
 });
