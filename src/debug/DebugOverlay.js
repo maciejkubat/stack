@@ -12,6 +12,9 @@ const STYLE = {
   velocity: 0xffffff,
   exit: 0xff4fd8,
   checkpoint: 0x4fff8a,
+  spike: 0xff8800,
+  button: 0xffd60a,
+  door: 0xaa66ff,
   velocityScale: 0.1, // px drawn per px/s
 };
 
@@ -81,12 +84,18 @@ export class DebugOverlay {
       }
     }
 
-    // The level's exit zone and checkpoint tiles.
+    // The level's exit zone, checkpoint and hazard tiles.
     if (!this.level) return;
     g.lineStyle(2, STYLE.exit, 1);
     for (const { col, row } of this.level.exit.tiles) g.strokeRect(col * ts + 2, row * ts + 2, ts - 4, ts - 4);
     g.lineStyle(2, STYLE.checkpoint, 1);
     for (const { x, y } of this.level.checkpoints) g.strokeCircle(x + ts / 2, y + ts / 2, ts / 3);
+    g.lineStyle(2, STYLE.spike, 1);
+    for (const { x, y } of this.level.spikes) g.strokeRect(x + 2, y + 2, ts - 4, ts - 4);
+    g.lineStyle(2, STYLE.button, 1);
+    for (const { x, y } of this.level.buttons) g.strokeCircle(x + ts / 2, y + ts / 2, ts / 4);
+    g.lineStyle(2, STYLE.door, 1);
+    for (const { x, y } of this.level.doors) g.strokeRect(x + 1, y + 1, ts - 2, ts - 2);
   }
 
   /**

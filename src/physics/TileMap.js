@@ -44,6 +44,12 @@ export class TileMap {
     return this.solids[row * this.cols + col] === 1;
   }
 
+  /** Opens or closes a door tile (US-4.5). */
+  setSolid(col, row, solid) {
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) return;
+    this.solids[row * this.cols + col] = solid ? 1 : 0;
+  }
+
   get widthPx() {
     return this.cols * this.tileSize;
   }

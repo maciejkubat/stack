@@ -12,10 +12,10 @@
 
 /** True if the square is standing on its partner (the top of a stack). */
 export function isOnPartner(body) {
-  return Boolean(body.groundBody) && body.passThrough !== body.groundBody;
+  return Boolean(body.groundBody) && !body.groundBody.isPlatform && body.passThrough !== body.groundBody;
 }
 
 /** True if the partner is standing on this square (the bottom of a stack). */
 export function isCarrying(body) {
-  return Boolean(body.rider) && body.rider.passThrough !== body;
+  return !body.isPlatform && Boolean(body.rider) && !body.rider.isPlatform && body.rider.passThrough !== body;
 }

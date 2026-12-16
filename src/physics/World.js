@@ -52,13 +52,16 @@ export class World {
     // Lift: a body standing on another never moves down faster, or up slower,
     // than its carrier. If the carrier jumps, the rider gets its upward speed
     // and they rise together; a rider's own jump is faster, so it is kept.
+    // Moving platforms are carried by exact displacement after they move.
     this.bodies.forEach((b, i) => {
       const carrier = carriers[i];
-      if (carrier && b.vy > carrier.vy) b.vy = carrier.vy;
+      if (carrier && !carrier.isPlatform && b.vy > carrier.vy) b.vy = carrier.vy;
     });
 
     for (const b of this.bodies) {
-      b.vy = Math.min(b.vy + this.gravity * b.gravityScale * dt, this.maxFallSpeed);
+      if (!b.isPlatform) {
+        b.vy = Math.min(b.vy + this.gravity * b.gravityScale * dt, this.maxFallSpeed);
+      }
     }
 
     // Each body moves out of the way before the one behind it in its
@@ -78,13 +81,25 @@ export class World {
     const carrierOf = new Map(this.bodies.map((b, i) => [b, carriers[i]]));
     for (const b of this.bottomUp()) {
       const carrier = carrierOf.get(b);
-      if (carrier) this.moveX(b, carrier.x - carrier.prevX);
+      if (carrier && !carrier.isPlatform) this.moveX(b, carrier.x - carrier.prevX);
+    }
+
+    // Moving platforms (US-4.5) are kinematic: their velocity is set by the
+    // level's hazard controller, they ignore gravity and terrain, and they
+    // carry whoever stands on them by their exact displacement this step.
+    for (const b of this.bodies) {
+      if (b.isPlatform) this.movePlatform(b, dt);
     }
 
     // Standing on another body. A body standing on a grounded body is on the
     // ground too; standing on one that is in the air isn't, so a square can't
     // jump off its partner mid-air. Bottom up, so the support below is known.
     for (const b of this.bottomUp()) {
+      if (b.isPlatform) {
+        b.onGround = true;
+        b.groundBody = null;
+        continue;
+      }
       b.groundBody = this.bodyBelow(b);
       if (b.groundBody) b.groundBody.rider = b;
       if (b.groundBody && b.groundBody.onGround) b.onGround = true;
@@ -96,6 +111,65 @@ export class World {
       if (b.groundBody !== before) {
         if (before) b.vx += (before.x - before.prevX) / dt;
         if (b.groundBody) b.vx -= (b.groundBody.x - b.groundBody.prevX) / dt;
+      }
+    }
+  }
+
+  // Move one kinematic platform by its velocity, carrying every body standing
+  // on it (a whole stack, not just the bottom square). A platform stopped by
+  // another body simply waits this step.
+  movePlatform(p, dt) {
+    const dx = p.vx * dt;
+    const dy = p.vy * dt;
+    p.blocked = false;
+    p.onGround = true;
+    if (dx === 0 && dy === 0) return;
+
+    // Everyone resting on the platform, directly or via another body.
+    const riders = [];
+    const frontier = [p];
+    const onTopOf = (b, support) =>
+      !b.isPlatform &&
+      b !== support &&
+      !passesThrough(b, support) &&
+      Math.abs(b.y + b.h - support.y) <= CONTACT_EPSILON &&
+      b.x + b.w - support.x > OVERLAP_EPSILON &&
+      support.x + support.w - b.x > OVERLAP_EPSILON;
+    while (frontier.length) {
+      const support = frontier.shift();
+      for (const b of this.bodies) {
+        if (!riders.includes(b) && onTopOf(b, support)) {
+          riders.push(b);
+          frontier.push(b);
+        }
+      }
+    }
+    const target = { x: p.x + dx, y: p.y + dy, w: p.w, h: p.h };
+    const blocked = this.bodies.some(
+      (b) => !b.isPlatform && !riders.includes(b) && overlaps(target, b),
+    );
+    if (blocked) {
+      p.vx = 0;
+      p.vy = 0;
+      p.blocked = true;
+      return;
+    }
+
+    p.x += dx;
+    p.y += dy;
+    // Move the riders without colliding them into each other: moving up, the
+    // top of a stack goes first; moving down, the bottom goes first.
+    const ordered = riders.slice().sort((a, b) => (dy < 0 ? a.y - b.y : b.y - a.y) || a.id - b.id);
+    for (const b of ordered) {
+      const beforeY = b.y;
+      this.moveX(b, dx, p);
+      this.moveY(b, dy, p);
+      // If a rider couldn't rise with the platform (a ceiling above it),
+      // stop the platform flush under the rider instead of overlapping it.
+      if (dy < 0 && b.y > beforeY + dy + CONTACT_EPSILON) {
+        p.y = Math.max(p.y, b.y + b.h);
+        p.vy = 0;
+        p.blocked = true;
       }
     }
   }
@@ -133,8 +207,9 @@ export class World {
    * rest, lowest first. Ties broken by id, so the order is deterministic.
    */
   moveOrder() {
-    const rising = this.bodies.filter((b) => b.vy < 0).sort((a, b) => a.y - b.y || a.id - b.id);
-    const rest = this.bottomUp().filter((b) => !(b.vy < 0));
+    const dynamic = this.bodies.filter((b) => !b.isPlatform);
+    const rising = dynamic.filter((b) => b.vy < 0).sort((a, b) => a.y - b.y || a.id - b.id);
+    const rest = dynamic.filter((b) => !(b.vy < 0)).sort((a, b) => b.y + b.h - (a.y + a.h) || a.id - b.id);
     return [...rising, ...rest];
   }
 
@@ -159,26 +234,26 @@ export class World {
     return min / 2;
   }
 
-  moveX(b, dx) {
+  moveX(b, dx, ignore = null) {
     if (dx === 0) return;
     const n = Math.ceil(Math.abs(dx) / this.maxSubstep(b));
     const part = dx / n;
     for (let i = 0; i < n; i++) {
       b.x += part;
-      if (this.resolveX(b, part)) {
+      if (this.resolveX(b, part, ignore)) {
         b.vx = 0;
         return;
       }
     }
   }
 
-  moveY(b, dy) {
+  moveY(b, dy, ignore = null) {
     if (dy === 0) return;
     const n = Math.ceil(Math.abs(dy) / this.maxSubstep(b));
     const part = dy / n;
     for (let i = 0; i < n; i++) {
       b.y += part;
-      if (this.resolveY(b, part)) {
+      if (this.resolveY(b, part, ignore)) {
         b.vy = 0;
         return;
       }
@@ -190,7 +265,7 @@ export class World {
   // overlapping body was hit on the leading side. When several things are
   // hit, snap to the one that stops the body earliest.
 
-  resolveX(b, dir) {
+  resolveX(b, dir, ignore = null) {
     const { tileSize: ts } = this.tileMap;
     let limit = null;
 
@@ -205,7 +280,7 @@ export class World {
     }
 
     for (const o of this.bodies) {
-      if (o === b || passesThrough(b, o) || !overlaps(b, o)) continue;
+      if (o === b || o === ignore || passesThrough(b, o) || !overlaps(b, o)) continue;
       const l = dir > 0 ? o.x - b.w : o.x + o.w;
       if (limit === null || (dir > 0 ? l < limit : l > limit)) limit = l;
     }
@@ -217,7 +292,7 @@ export class World {
     return true;
   }
 
-  resolveY(b, dir) {
+  resolveY(b, dir, ignore = null) {
     const { tileSize: ts } = this.tileMap;
     let limit = null;
     let onTile = false; // stopped by a tile (bodies are handled in bodyBelow)
@@ -234,7 +309,7 @@ export class World {
     }
 
     for (const o of this.bodies) {
-      if (o === b || passesThrough(b, o) || !overlaps(b, o)) continue;
+      if (o === b || o === ignore || passesThrough(b, o) || !overlaps(b, o)) continue;
       const l = dir > 0 ? o.y - b.h : o.y + o.h;
       if (limit === null || (dir > 0 ? l < limit : l > limit)) {
         limit = l;

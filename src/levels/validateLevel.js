@@ -4,12 +4,20 @@
 //
 // Pure JS (no Phaser) so it can be unit tested in Node.
 
-import { FORMAT_VERSION, MAX_LEVEL_TILES, MIN_EXIT_TILES, TILES, TILE_NAMES } from './format.js';
+import {
+  FORMAT_VERSION,
+  MAX_LEVEL_TILES,
+  MIN_EXIT_TILES,
+  PLATFORM_FIELDS,
+  TILES,
+  TILE_NAMES,
+} from './format.js';
 import { loadLevel } from './loadLevel.js';
 
-const FIELDS = ['format', 'name', 'map'];
+const FIELDS = ['format', 'name', 'map', 'platforms'];
 // Unknown characters past this many are summarized, not listed one by one.
 const MAX_LISTED = 10;
+const MAX_LISTED_PLATFORM_TILES = 5;
 
 /** A level file that doesn't follow the format; `problems` lists why. */
 export class LevelError extends Error {
@@ -129,6 +137,93 @@ export function validateLevel(data) {
     );
   }
 
+  // A pressure button (US-4.5) is a tile a square stands in, on solid floor.
+  const buttons = positions(TILES.BUTTON);
+  const unsupported = buttons.filter((p) => map[p.row + 1]?.[p.col] !== TILES.SOLID);
+  if (unsupported.length > 0) {
+    problems.push(
+      `pressure buttons ("${TILES.BUTTON}") must stand on a solid tile ("${TILES.SOLID}"), so a square can stand on them; not at ${at(unsupported)}`,
+    );
+  }
+  const doors = positions(TILES.DOOR);
+  if (doors.length > 0 && buttons.length === 0) {
+    problems.push(`doors ("${TILES.DOOR}") need at least one pressure button ("${TILES.BUTTON}") to open them`);
+  }
+  if (buttons.length > 0 && doors.length === 0) {
+    problems.push(`pressure buttons ("${TILES.BUTTON}") need at least one door ("${TILES.DOOR}") to open`);
+  }
+
+  // Moving platforms (US-4.5): optional top-level list. Their whole route
+  // must stay inside the map and out of solid terrain (or closed doors).
+  if ('platforms' in data) {
+    if (!Array.isArray(data.platforms)) {
+      problems.push('"platforms" must be a list of moving platforms');
+    } else {
+      data.platforms.forEach((p, i) => {
+        problems.push(...validatePlatform(p, i + 1, map, width));
+      });
+    }
+  }
+
+  return problems;
+}
+
+/** Problems with one moving-platform entry (all in plain words). */
+function validatePlatform(p, n, map, width) {
+  const label = `moving platform ${n}`;
+  const rows = map.length;
+  if (p === null || typeof p !== 'object' || Array.isArray(p)) {
+    return [`${label} must be an object with fields: ${PLATFORM_FIELDS.join(', ')}`];
+  }
+  const problems = [];
+  for (const key of Object.keys(p)) {
+    if (!PLATFORM_FIELDS.includes(key)) {
+      problems.push(`${label}: unknown field "${key}" (fields are: ${PLATFORM_FIELDS.join(', ')})`);
+    }
+  }
+  for (const key of ['x', 'y', 'dx', 'dy']) {
+    if (!Number.isInteger(p[key])) problems.push(`${label}: "${key}" must be an integer number of tiles`);
+  }
+  if (!Number.isInteger(p.w) || p.w < 1) {
+    problems.push(`${label}: "w" must be a positive integer number of tiles`);
+  }
+  if (typeof p.period !== 'number' || !Number.isFinite(p.period) || p.period <= 0) {
+    problems.push(`${label}: "period" must be a positive number of seconds`);
+  }
+  if ('phase' in p && (typeof p.phase !== 'number' || !Number.isFinite(p.phase) || p.phase < 0 || p.phase >= 1)) {
+    problems.push(`${label}: "phase" must be a number from 0 up to (not including) 1`);
+  }
+  const ints = ['x', 'y', 'w', 'dx', 'dy'].every((k) => Number.isInteger(p[k])) && p.w >= 1;
+  if (!ints) return problems;
+  if (p.dx === 0 && p.dy === 0) {
+    problems.push(`${label}: "dx" and "dy" cannot both be 0, or it would not move`);
+    return problems;
+  }
+  const inside = (x, y) => x >= 0 && y >= 0 && x + p.w <= width && y + 1 <= rows;
+  if (!inside(p.x, p.y) || !inside(p.x + p.dx, p.y + p.dy)) {
+    problems.push(
+      `${label} is outside the map: its footprint must stay within columns 1-${width} and rows 1-${rows}`,
+    );
+    return problems;
+  }
+  const c0 = Math.min(p.x, p.x + p.dx);
+  const c1 = Math.max(p.x, p.x + p.dx) + p.w - 1;
+  const r0 = Math.min(p.y, p.y + p.dy);
+  const r1 = Math.max(p.y, p.y + p.dy);
+  const blocked = [];
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      if (map[r][c] === TILES.SOLID || map[r][c] === TILES.DOOR) blocked.push({ row: r, col: c });
+    }
+  }
+  if (blocked.length > 0) {
+    const shown = blocked
+      .slice(0, MAX_LISTED_PLATFORM_TILES)
+      .map((b) => `row ${b.row + 1} column ${b.col + 1}`)
+      .join(', ');
+    const extra = blocked.length > MAX_LISTED_PLATFORM_TILES ? `, and ${blocked.length - MAX_LISTED_PLATFORM_TILES} more` : '';
+    problems.push(`${label} passes through solid tiles ("${TILES.SOLID}" or "${TILES.DOOR}") at ${shown}${extra}`);
+  }
   return problems;
 }
 

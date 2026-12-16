@@ -52,3 +52,36 @@ test('the sandbox level file loads: spawns, exit and a checkpoint', () => {
   assert.equal(level.tileMap.cols, 30);
   assert.equal(level.tileMap.rows, 16);
 });
+
+test('US-4.5: hazards load from the map and the optional platforms list', () => {
+  const level = loadLevel(
+    {
+      ...SMALL,
+      map: ['###########', '#.........#', '#.^...D...#', '#1B.2.EE..#', '###########'],
+      platforms: [{ x: 1, y: 1, w: 2, dx: 3, dy: 0, period: 4, phase: 0.5 }],
+    },
+    32,
+  );
+  assert.deepEqual(level.spikes, [{ col: 2, row: 2, x: 64, y: 64 }]);
+  assert.deepEqual(level.buttons, [{ col: 2, row: 3, x: 64, y: 96, pressed: false }]);
+  assert.deepEqual(level.doors, [{ col: 6, row: 2, x: 192, y: 64, open: false }]);
+  assert.deepEqual(level.platforms, [
+    { x: 32, y: 32, w: 64, h: 32, fromX: 32, fromY: 32, toX: 128, toY: 32, period: 4, phase: 0.5 },
+  ]);
+});
+
+test('US-4.5: doors are solid terrain in the tile map; spikes, buttons and platforms are not', () => {
+  const { tileMap } = loadLevel(
+    {
+      ...SMALL,
+      map: ['###########', '#.........#', '#.^...D...#', '#1B.2.EE..#', '###########'],
+      platforms: [{ x: 1, y: 1, w: 2, dx: 3, dy: 0, period: 4 }],
+    },
+    32,
+  );
+  assert.equal(tileMap.isSolid(6, 2), true, 'closed door');
+  assert.equal(tileMap.isSolid(2, 2), false, 'spike tile');
+  assert.equal(tileMap.isSolid(2, 3), false, 'button tile');
+  tileMap.setSolid(6, 2, false);
+  assert.equal(tileMap.isSolid(6, 2), false, 'door opened');
+});

@@ -29,8 +29,9 @@ test('a stack standing in the exit counts as both in', () => {
   assert.equal(isLevelComplete(level, [sq(832, 320), sq(832, 288)]), true);
 });
 
-test('every test level is completed by its scripted solution, and not before both are in', () => {
-  for (const name of LEVEL_ORDER) {
+test('every level with a scripted solution is completed, and not before both are in', () => {
+  for (const name of Object.keys(SOLVERS)) {
+    assert.ok(LEVEL_ORDER.includes(name), `${name} has a solver but is not in LEVEL_ORDER`);
     const lvl = loadLevelFile(name);
     const { history } = runLevel(name, SOLVERS[name](lvl), 900);
     const doneAt = history.findIndex((h) => isLevelComplete(lvl, h.map((s) => ({ ...s, w: 32, h: 32 }))));
@@ -40,14 +41,17 @@ test('every test level is completed by its scripted solution, and not before bot
   }
 });
 
-test('the level order: each exists, no repeats, and nextLevel walks it to the end', () => {
-  const files = levelNames();
-  for (const name of LEVEL_ORDER) assert.ok(files.includes(name), `levels/${name}.json is missing`);
+test('the level order: all level files are called, no repeats, and nextLevel walks it to the end', () => {
+  const files = levelNames().sort();
+  assert.deepEqual(LEVEL_ORDER.slice().sort(), files, 'every level file must be in LEVEL_ORDER');
   assert.equal(new Set(LEVEL_ORDER).size, LEVEL_ORDER.length);
-  assert.deepEqual(LEVEL_ORDER, ['pits', 'ceiling', 'wall', 'gap']);
+  assert.deepEqual(LEVEL_ORDER, ['pits', 'ceiling', 'wall', 'gap', 'hazards', 'sandbox', 'big']);
   assert.equal(nextLevel('pits'), 'ceiling');
   assert.equal(nextLevel('ceiling'), 'wall');
   assert.equal(nextLevel('wall'), 'gap');
-  assert.equal(nextLevel('gap'), null, 'the last level has no next');
-  assert.equal(nextLevel('sandbox'), null, 'the playground is not in the run');
+  assert.equal(nextLevel('gap'), 'hazards');
+  assert.equal(nextLevel('hazards'), 'sandbox');
+  assert.equal(nextLevel('sandbox'), 'big');
+  assert.equal(nextLevel('big'), null, 'the last level has no next');
+  assert.equal(nextLevel('unknown'), null, 'a level not in the run has no next');
 });

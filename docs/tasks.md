@@ -141,10 +141,12 @@ Notes: the lean is a damped spring kicked by the bottom square's change in speed
 - [ ] T-3.3.2 Make sure later levels require swapping who is on top at least once.
 
 ### US-4.5 Hazards
-- [ ] T-4.5.1 Spikes (kill and respawn).
-- [ ] T-4.5.2 Moving platforms (carry squares on top).
-- [ ] T-4.5.3 Pressure buttons and doors.
-- [ ] T-4.5.4 Add the hazards to the level format and validate.
+- [x] T-4.5.1 Spikes (kill and respawn).
+- [x] T-4.5.2 Moving platforms (carry squares on top).
+- [x] T-4.5.3 Pressure buttons and doors.
+- [x] T-4.5.4 Add the hazards to the level format and validate.
+
+Notes: see docs/hazards.md. Spikes are `^` map tiles and kill on overlap, reusing the checkpoint/reset rule; moving platforms are optional `"platforms"` entries that ping-pong smoothly and carry whole stacks; `B` buttons open all `D` doors while a square stands on any button, and a door will not close on a square in its doorway. `levels/hazards.json` has all four hazards and is in `LEVEL_ORDER` (also `?play&level=hazards`). Authoring levels 6–10 with them is still T-4.3.3.
 
 ### US-4.3 Level progression
 - [ ] T-4.3.1 Define the level order list. (Started: `LEVEL_ORDER` in `src/levels/progress.js` holds the three test levels; the real tutorial order comes with T-4.3.2.)

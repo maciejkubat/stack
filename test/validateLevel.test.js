@@ -97,8 +97,82 @@ test('format, name and unknown fields', () => {
   assert.deepEqual(problemsOf({ ...GOOD, name: '  ' }), ['"name" must be a non-empty string']);
   const { name, ...noName } = GOOD;
   assert.deepEqual(problemsOf({ ...noName, nmae: name }), [
-    'unknown field "nmae" (fields are: format, name, map)',
+    'unknown field "nmae" (fields are: format, name, map, platforms)',
     '"name" must be a non-empty string',
+  ]);
+});
+
+// US-4.5: hazards in the level format and validation.
+
+const HAZARD_MAP = [
+  '##########',
+  '#........#',
+  '#.^...D..#',
+  '#1B.2.EE.#',
+  '##########',
+];
+const withPlatforms = (platforms) => ({ ...GOOD, map: HAZARD_MAP, platforms });
+
+test('US-4.5: a level with spikes, a supported button, a door and a moving platform is valid', () => {
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 2, dx: 3, dy: 0, period: 4 }])), []);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 1, dx: 0, dy: 2, period: 2, phase: 0.5 }])), []);
+});
+
+test('US-4.5: the unknown-tile legend includes the hazards', () => {
+  const [unknown] = problemsOf({ ...GOOD, map: ['########', '#..x.EE#', '#1.2...#', '########'] });
+  assert.match(
+    unknown,
+    /allowed: # solid, \. empty, 1 player 1 spawn, 2 player 2 spawn, E exit, C checkpoint, \^ spikes, B pressure button, D door/,
+  );
+});
+
+test('US-4.5: pressure buttons must stand on a solid tile', () => {
+  assert.deepEqual(
+    problemsOf({ ...GOOD, map: ['########', '#....EE#', '#.B.D..#', '#1.2...#', '########'] }),
+    ['pressure buttons ("B") must stand on a solid tile ("#"), so a square can stand on them; not at row 3 column 3'],
+  );
+});
+
+test('US-4.5: buttons and doors must come in pairs', () => {
+  assert.deepEqual(problemsOf({ ...GOOD, map: ['########', '#....EE#', '#...D..#', '#1.2...#', '########'] }), [
+    'doors ("D") need at least one pressure button ("B") to open them',
+  ]);
+  assert.deepEqual(problemsOf({ ...GOOD, map: ['########', '#....EE#', '#......#', '#1B2...#', '########'] }), [
+    'pressure buttons ("B") need at least one door ("D") to open',
+  ]);
+});
+
+test('US-4.5: platforms must be a valid list of moving platform objects', () => {
+  assert.deepEqual(problemsOf({ ...GOOD, platforms: 'yes' }), ['"platforms" must be a list of moving platforms']);
+  assert.deepEqual(problemsOf(withPlatforms([42])), [
+    'moving platform 1 must be an object with fields: x, y, w, dx, dy, period, phase',
+  ]);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 1, dx: 1, dy: 0, period: 2, speed: 3 }])), [
+    'moving platform 1: unknown field "speed" (fields are: x, y, w, dx, dy, period, phase)',
+  ]);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1.5, y: 1, w: 0, dx: 0, dy: 0, period: 0, phase: 1 }])), [
+    'moving platform 1: "x" must be an integer number of tiles',
+    'moving platform 1: "w" must be a positive integer number of tiles',
+    'moving platform 1: "period" must be a positive number of seconds',
+    'moving platform 1: "phase" must be a number from 0 up to (not including) 1',
+  ]);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 1, dx: 0, dy: 0, period: 2 }])), [
+    'moving platform 1: "dx" and "dy" cannot both be 0, or it would not move',
+  ]);
+});
+
+test('US-4.5: platforms must stay inside the map and not pass through terrain or doors', () => {
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 2, dx: 8, dy: 0, period: 2 }])), [
+    'moving platform 1 is outside the map: its footprint must stay within columns 1-10 and rows 1-5',
+  ]);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 1, dx: 0, dy: 0.1, period: 2 }])), [
+    'moving platform 1: "dy" must be an integer number of tiles',
+  ]);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 6, y: 1, w: 1, dx: 0, dy: 1, period: 2 }])), [
+    'moving platform 1 passes through solid tiles ("#" or "D") at row 3 column 7',
+  ]);
+  assert.deepEqual(problemsOf(withPlatforms([{ x: 1, y: 1, w: 1, dx: 0, dy: -1, period: 2 }])), [
+    'moving platform 1 passes through solid tiles ("#" or "D") at row 1 column 2',
   ]);
 });
 

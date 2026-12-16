@@ -5,7 +5,8 @@ import { createPullState } from '../gameplay/pullUp.js';
 import { createHold, updateHolds } from '../gameplay/holdButton.js';
 import { createWobbleState, isWarning, wobbleParams } from '../gameplay/wobble.js';
 import { clearSlots } from '../lobby/Title.js';
-import { createCheckpointState, handleFalls, updateCheckpoints } from '../gameplay/respawn.js';
+import { createCheckpointState, updateCheckpoints } from '../gameplay/respawn.js';
+import { afterWorldStep, beforeWorldStep, createHazards, handleHazards, resetHazards } from '../gameplay/hazards.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -26,6 +27,7 @@ import { SquareView } from '../render/SquareView.js';
 import { TerrainView } from '../render/TerrainView.js';
 import { RopeView } from '../render/RopeView.js';
 import { MarkersView } from '../render/MarkersView.js';
+import { HazardView } from '../render/HazardView.js';
 import { RestartView } from '../render/RestartView.js';
 import { QuitView } from '../render/QuitView.js';
 import { CameraRig } from '../render/CameraRig.js';
@@ -74,8 +76,10 @@ export class GameScene extends Phaser.Scene {
 
     const jump = this.tuning.jump();
     this.world = new World({ tileMap, gravity: jump.gravity, maxFallSpeed: jump.maxFallSpeed });
+    this.hazards = createHazards(this.level, this.world);
     this.ropeView = new RopeView(this, this.world, PULL_UP);
     this.markersView = new MarkersView(this, this.level, TEXT_STYLE);
+    this.hazardView = new HazardView(this, this.level, this.hazards);
     this.playerBodies = [];
     this.jumpStates = [];
     this.dismountStates = [];
@@ -176,6 +180,7 @@ export class GameScene extends Phaser.Scene {
     this.hudBars.fillRect(0, 0, VIEW.width, HUD.top);
     this.hudBars.fillRect(0, VIEW.height - HUD.bottom, VIEW.width, HUD.bottom);
     this.markersView.setColors(palette, cssColor);
+    this.hazardView.setColors(palette);
     this.squareViews.forEach((view, i) => view.setColor(palette.players[i]));
     for (const text of this.uiTexts) text.setColor(cssColor(palette.text));
     this.playerMarkers.clear();
@@ -197,11 +202,14 @@ export class GameScene extends Phaser.Scene {
     this.world.gravity = jump.gravity;
     this.world.maxFallSpeed = jump.maxFallSpeed;
     const players = this.playerControls();
+    beforeWorldStep(this.hazards, players, dt);
     updatePlayers(players, this.world, movement, jump, dt, PULL_UP, this.tuning.wobble());
     this.world.step(dt);
+    afterWorldStep(this.hazards);
     // Checkpoints and falling out (US-4.4).
     if (updateCheckpoints(this.level, players)) this.markersView.setCheckpoints(this.checkpointStates);
-    if (handleFalls(this.level, players, this.world, RESTART.fallMargin) === 'reset') this.pendingReset = true;
+    // Falling out or touching spikes (US-4.4, US-4.5): respawn or reset.
+    if (handleHazards(this.level, players, this.world, RESTART.fallMargin) === 'reset') this.pendingReset = true;
     this.debug.recordStep(performance.now() - t0);
   }
 
@@ -228,6 +236,7 @@ export class GameScene extends Phaser.Scene {
     this.checkpointStates = [];
     this.wobbleStates = [];
     this.world.removeAllBodies();
+    resetHazards(this.hazards, this.world);
     this.loop.reset();
     this.spawnPlayers();
     this.markersView.setCheckpoints(this.checkpointStates);
@@ -376,6 +385,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.renderSquares(alpha, time);
+    this.hazardView.render(alpha);
     this.ropeView.render(this.playerControls(), this.squareViews, this.palettes.current);
     this.restartView.render(this.restartHolds, this.squareViews, RESTART.holdTime, this.palettes.current);
     this.quitView.render(this.quitHolds, QUIT.holdTime, this.palettes.current, cssColor(this.palettes.current.text));

@@ -3,11 +3,11 @@
 // Pure JS (no Phaser) so it can be unit tested in Node.
 
 /**
- * The levels in play order, by file name (levels/<name>.json). Each teaches
- * one idea, easiest first. The sandbox is a playground (?level=sandbox), not
- * part of the run.
+ * Every level in play order, by file name (levels/<name>.json): the test
+ * levels, the hazards playground, then the sandbox and Big camera level.
+ * All files in levels/ must appear here (checked by test/progress.test.js).
  */
-export const LEVEL_ORDER = Object.freeze(['pits','ceiling', 'wall', 'gap']);
+export const LEVEL_ORDER = Object.freeze(['pits', 'ceiling', 'wall', 'gap', 'hazards', 'sandbox', 'big']);
 
 /** The level after `name` in LEVEL_ORDER, or null after the last (or for one not in it). */
 export function nextLevel(name) {

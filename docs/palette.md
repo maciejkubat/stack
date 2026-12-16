@@ -67,7 +67,8 @@ The distance rows show the worst case across normal vision and the three simulat
 - **Merged terrain:** solid tiles are merged into as few rectangles as possible before drawing (`mergeTiles`, `TerrainView`). The sandbox level's 110 tiles draw as 11 rectangles, so there are no seams between tiles when the camera zooms.
 - **No multisampling** (`antialiasGL: false`): the camera zooms to fractional scales (US-5.3), and multisampled edges blended into colors outside the palette (5,722 pixels at zoom 0.6). Without it, every pixel of the level is a palette color at any zoom. See [camera.md](camera.md).
 - **Markers and ropes are rectangles too:** the exit door, the checkpoint flags and the `exit n/2` counter use the exit color (the counter uses the UI text color); the knob on the door is cut out in the background color. The pull-up rope, the raised checkpoint pennants and the restart bar are a player's own color, drawn as horizontal and vertical bars only, so they stay on whole pixels.
-- **Draw order** (`src/render/depth.js`): terrain, then the exit and checkpoint markers, then ropes, then squares and their restart bars, then the debug overlay's outlines. Those are drawn by the world camera. Fixed on screen above them: the bars, UI text, banners and the debug text.
+- **Hazards (US-4.5):** spikes and doors are drawn in the exit color (door openings in the background color), pressure button plates in the exit color, and moving platforms as terrain-colored slabs with an exit-colored top stripe. No extra colors are introduced (`render/HazardView.js`).
+- **Draw order** (`src/render/depth.js`): terrain, then hazards, then the exit and checkpoint markers, then ropes, then squares and their restart bars, then the debug overlay's outlines. Those are drawn by the world camera. Fixed on screen above them: the bars, UI text, banners and the debug text.
 
 ## History
 

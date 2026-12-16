@@ -13,6 +13,9 @@ Levels for US-7.3 (level format and editor workflow). Each level is one JSON fil
     "#............................#",
     "#.1.2.....###.....C.......EE.#",
     "##############################"
+  ],
+  "platforms": [
+    { "x": 5, "y": 3, "w": 2, "dx": 4, "dy": 0, "period": 4 }
   ]
 }
 ```
@@ -22,6 +25,7 @@ Levels for US-7.3 (level format and editor workflow). Each level is one JSON fil
 | `format` | The format version. This game reads version 1. Bump it if the format changes incompatibly. |
 | `name` | The level's name, shown to players. |
 | `map` | One string per row of tiles, top to bottom. Every row must be the same length, and the map at most 50 × 25 tiles (so the camera can always show both squares, still readable; see [camera.md](camera.md)). Each tile is 32 × 32 px, the size of a player's square. |
+| `platforms` | Optional list of moving platforms (US-4.5). See [Hazards](#hazards-us-45) below. |
 
 ## Map legend
 
@@ -33,8 +37,11 @@ Levels for US-7.3 (level format and editor workflow). Each level is one JSON fil
 | `2` | Player 2 spawn | Exactly one, as above |
 | `E` | Exit | At least two tiles, all connected (side by side or one above the other), so both squares fit. The level is won when both squares are inside the exit (US-4.1). The tiles are empty. |
 | `C` | Checkpoint | Any number. Where a fallen square respawns (US-4.4). Each must stand on a solid tile, so a respawned square lands there. The tiles are empty. |
+| `^` | Spikes | Any number. Non-solid; a square that overlaps the tile dies and respawns at its checkpoint (or the level resets), like falling out (US-4.5). |
+| `B` | Pressure button | Any number. Non-solid, and each must stand on a solid tile. While a square stands on a button, all doors stay open. Needs at least one door in the level. |
+| `D` | Door | Any number. Solid while closed; opens while any button is pressed. Needs at least one button in the level. A door stays open while a square overlaps its tile. |
 
-Any other character is an error. That keeps a typo from silently becoming empty space, and keeps characters free for future tiles such as hazards (US-4.5).
+Any other character is an error. That keeps a typo from silently becoming empty space.
 
 Outside the map, the columns to the left and right count as solid walls, and the rows above and below count as empty. So a square can jump above the top edge, and falls out through a gap in the bottom edge (the kill zone, US-4.4).
 
@@ -50,7 +57,7 @@ New files in `levels/` are picked up automatically (`src/levels/index.js` bundle
 
 ## Level order and completing a level
 
-The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Pits (`pits`), Low Ceiling (`ceiling`), The Wall (`wall`), then The Gap (`gap`), easiest first. The sandbox (`?level=sandbox`) and Big (`?level=big`, the camera test) are playgrounds, not part of the run.
+The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Pits (`pits`), Low Ceiling (`ceiling`), The Wall (`wall`), The Gap (`gap`), then Hazards (`hazards`), Sandbox (`sandbox`) and Big (`big`, the camera test). Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order.
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
 - **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows a banner, "<level>: complete!" with the next level's name, and 1.5 s later the next level starts (`LEVEL_FLOW.completeDelay` in `src/config.js`).
@@ -68,6 +75,16 @@ The code is in `src/gameplay/restart.js` and `src/gameplay/respawn.js`, and the 
 - **Where it respawns:** on the flag's tile. If the partner is standing there, on top of the partner; if that is blocked too, beside the flag, else the first free spot above it.
 
 Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. The level **Pits** (`?play&level=pits`, now the first in the run) has a checkpoint between two pits.
+
+## Hazards (US-4.5)
+
+Full details are in [hazards.md](hazards.md). In a level file:
+
+- **Spikes:** put `^` in the map. They are empty tiles with a hazard: a square that overlaps one dies exactly like falling out (respawns at its own checkpoint, or resets the level if it has none).
+- **Pressure buttons and doors:** put `B` for a button (in an empty tile directly above `#`) and `D` for a door tile. Doors are solid until any button has a grounded square standing on it. With two buttons (one either side of a door, for example), either one holds the doors open; this lets the pair split up: one holds a button while the other goes through, then the second holds a button on the far side. A door stays open while a square overlaps its tile, so it never closes on a player.
+- **Moving platforms:** add a `platforms` list. Each platform is `{ "x": col, "y": row, "w": tilesWide, "dx": tilesRight, "dy": tilesDown, "period": seconds }`, with optional `"phase": 0..1`. It starts at the top-left tile `(x, y)`, moves back and forth to `(x + dx, y + dy)`, and takes `period` seconds for one full round trip. It eases in and out at both ends, carries whole stacks standing on it, and counts as ground but not as a partner (normal jump height, no wobble). If a square stands in its way, the platform waits rather than overlapping it.
+
+`levels/hazards.json` has all four hazards and is part of `LEVEL_ORDER` after The Gap; it can also be opened directly with `?play&level=hazards`. Add hazards to real levels in T-4.3.3.
 
 ### Checks
 
@@ -95,6 +112,8 @@ All in flat rectangles in the palette's exit color (`src/render/MarkersView.js`)
 - `spawns`: the top-left of player 1's and player 2's squares, in px
 - `exit`: the exit tiles, and the px rectangle around them
 - `checkpoints`: each checkpoint's tile and px position
+- `spikes`, `buttons`, `doors`: each hazard tile, with px position; buttons and doors also have `pressed` / `open` state, and closed door tiles are solid in `tileMap`
+- `platforms`: moving platform px rectangles, start/end points, period and phase
 
 The game always loads through `parseLevel` (`src/levels/validateLevel.js`), which validates first.
 
@@ -109,6 +128,8 @@ The game always loads through `parseLevel` (`src/levels/validateLevel.js`), whic
 - there is exactly one `1` and exactly one `2`
 - the exit has at least 2 tiles, all connected side by side or one above the other (diagonal doesn't count)
 - every checkpoint stands on a solid tile
+- every pressure button stands on a solid tile, and buttons and doors both appear if either does
+- every moving platform is a valid object with integer tile coordinates, `w >= 1`, a positive `period`, optional `phase` from 0 up to 1, a non-zero `(dx, dy)`, stays inside the map at both ends, and its whole swept rectangle passes through no `#` or `D` tiles
 
 Where the problems show up:
 
@@ -124,7 +145,7 @@ For example, a file with five problems shows:
 ```
 Level levels/zz-broken.json has 5 problems:
   - map row 4 is 7 tiles wide, but row 1 is 8: every row must be the same width
-  - map row 2, column 3: unknown tile "x" (allowed: # solid, . empty, 1 player 1 spawn, 2 player 2 spawn, E exit, C checkpoint)
+  - map row 2, column 3: unknown tile "x" (allowed: # solid, . empty, 1 player 1 spawn, 2 player 2 spawn, E exit, C checkpoint, ^ spikes, B pressure button, D door)
   - 2 player 1 spawns ("1") at row 2 column 2, row 3 column 2: there must be exactly one
   - no player 2 spawn ("2") in the map: there must be exactly one
   - the exit ("E") needs at least 2 tiles so both squares fit; found 1

@@ -6,6 +6,7 @@
 // at 1:1 (render/CameraRig.js).
 export const DEPTH = {
   terrain: 0,
+  hazards: 1, // spikes, buttons, doors and moving platforms
   markers: 2, // exit and checkpoints
   ropes: 5,
   squares: 10,
