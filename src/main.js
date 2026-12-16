@@ -35,6 +35,11 @@ const services = createServices();
 game.registry.set('playerInput', services.playerInput);
 game.registry.set('palettes', services.palettes);
 game.registry.set('progress', services.progress);
+game.registry.set('sound', services.sound);
+// Unlock Web Audio on the first user gesture (browsers block autoplay).
+const unlockAudio = () => services.sound.unlock();
+window.addEventListener('keydown', unlockAudio, { once: true });
+window.addEventListener('pointerdown', unlockAudio, { once: true });
 
 // Exposed for debugging from the browser console.
 window.game = game;

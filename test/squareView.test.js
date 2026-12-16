@@ -6,11 +6,12 @@ import { SquareView } from '../src/render/SquareView.js';
 const fakeScene = {
   add: {
     rectangle: () => {
-      const r = { x: 0, y: 0, angle: 0, originX: 0, originY: 0 };
+      const r = { x: 0, y: 0, angle: 0, originX: 0, originY: 0, scaleX: 1, scaleY: 1 };
       r.setOrigin = (ox, oy) => Object.assign(r, { originX: ox, originY: oy });
       r.setDepth = () => r;
       r.setPosition = (x, y) => Object.assign(r, { x, y });
       r.setAngle = (angle) => Object.assign(r, { angle });
+      r.setScale = (sx, sy) => Object.assign(r, { scaleX: sx, scaleY: sy });
       return r;
     },
   },
@@ -44,4 +45,15 @@ test('the untilted box that the camera and views follow never moves with the til
     v.render(1, tilt);
     assert.deepEqual(v.box, { x: 100, y: 201, width: 32, height: 32 });
   }
+});
+
+test('US-5.2: squash and stretch scales about the bottom center, then resets to normal', () => {
+  const v = new SquareView(fakeScene, body, 0);
+  v.render(1, 0, { sx: 0.8, sy: 1.25 });
+  const r = v.rect;
+  assert.deepEqual([r.originX, r.originY, r.x, r.y], [0.5, 1, 116, 233]);
+  assert.deepEqual([r.scaleX, r.scaleY], [0.8, 1.25]);
+  v.render(1, 0, { sx: 1, sy: 1 });
+  assert.deepEqual([r.originX, r.originY, r.x, r.y], [0, 0, 100, 201]);
+  assert.deepEqual([r.scaleX, r.scaleY], [1, 1]);
 });

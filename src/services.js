@@ -8,6 +8,7 @@ import { KeyboardState } from './input/KeyboardDevice.js';
 import { PaletteStore } from './render/PaletteStore.js';
 import { LEVEL_ORDER } from './levels/progress.js';
 import { ProgressStore } from './levels/ProgressStore.js';
+import { SoundBoard } from './audio/sfx.js';
 
 // localStorage can be missing or throw (privacy settings); then the palette
 // choice just isn't remembered.
@@ -31,5 +32,6 @@ export function createServices() {
     playerInput,
     palettes: new PaletteStore(PALETTES, storage),
     progress: new ProgressStore(LEVEL_ORDER, storage),
+    sound: new SoundBoard(),
   };
 }

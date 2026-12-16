@@ -126,6 +126,23 @@ export const PULL_UP = {
   maxGap: 16, // px the climber may be away from the wall face
 };
 
+// Feedback (US-5.2): squash/stretch scales on jump and land, and the camera
+// shake when a square falls off the stack (wobble, US-2.4).
+export const FEEDBACK = {
+  squash: {
+    jump: { x: 0.82, y: 1.22 }, // tall and narrow
+    land: { x: 1.25, y: 0.78 }, // short and wide
+    time: 0.07, // s time constant to ease back to 1:1
+    epsilon: 0.004, // snap to 1 when this close
+  },
+  // Phaser camera shake: duration in ms, intensity as a fraction of the
+  // camera's width/height (divided by RENDER_SCALE, see GameScene).
+  shake: {
+    duration: 140,
+    intensity: 0.004,
+  },
+};
+
 // Level flow (US-4.1): how long the banner shows after both squares reach
 // the exit, before the next level (or, after the last, before starting over).
 export const LEVEL_FLOW = {

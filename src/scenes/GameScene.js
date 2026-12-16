@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, QUIT, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
+import { FEEDBACK, HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, QUIT, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
 import { createHold, updateHolds } from '../gameplay/holdButton.js';
@@ -7,6 +7,8 @@ import { createWobbleState, isWarning, wobbleParams } from '../gameplay/wobble.j
 import { clearSlots } from '../lobby/Title.js';
 import { createCheckpointState, updateCheckpoints } from '../gameplay/respawn.js';
 import { afterWorldStep, beforeWorldStep, createHazards, handleHazards, resetHazards } from '../gameplay/hazards.js';
+import { collectFeedbackEvents, createFeedbackTracker } from '../gameplay/feedback.js';
+import { createSquashState, squashOnLand, stretchOnJump, updateSquash } from '../gameplay/squash.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -48,6 +50,7 @@ export class GameScene extends Phaser.Scene {
     const params = new URLSearchParams(window.location.search);
     this.palettes = this.registry.get('palettes');
     this.progress = this.registry.get('progress');
+    this.sfx = this.registry.get('sound');
     this.fromSelect = Boolean(data.fromSelect);
     this.returnScene = data.returnScene || 'TitleScene';
 
@@ -90,6 +93,7 @@ export class GameScene extends Phaser.Scene {
     this.pullStates = [];
     this.checkpointStates = [];
     this.wobbleStates = [];
+    this.squashStates = [];
     this.squareViews = [];
     this.spawnPlayers();
 
@@ -206,15 +210,42 @@ export class GameScene extends Phaser.Scene {
     this.world.gravity = jump.gravity;
     this.world.maxFallSpeed = jump.maxFallSpeed;
     const players = this.playerControls();
+    const stepEvents = [];
     beforeWorldStep(this.hazards, players, dt);
-    updatePlayers(players, this.world, movement, jump, dt, PULL_UP, this.tuning.wobble());
+    updatePlayers(players, this.world, movement, jump, dt, PULL_UP, this.tuning.wobble(), stepEvents);
     this.world.step(dt);
     afterWorldStep(this.hazards);
     // Checkpoints and falling out (US-4.4).
     if (updateCheckpoints(this.level, players)) this.markersView.setCheckpoints(this.checkpointStates);
     // Falling out or touching spikes (US-4.4, US-4.5): respawn or reset.
     if (handleHazards(this.level, players, this.world, RESTART.fallMargin) === 'reset') this.pendingReset = true;
+    // Feedback (US-5.2): squash/stretch, sounds and fall-off shake.
+    const feedbackEvents = collectFeedbackEvents(this.feedback, players, stepEvents);
+    this.applyFeedback(feedbackEvents, dt);
     this.debug.recordStep(performance.now() - t0);
+  }
+
+  /** Apply feedback events from one physics step (US-5.2). */
+  applyFeedback(events, dt) {
+    for (const event of events) {
+      const state = event.player !== undefined ? this.squashStates[event.player] : null;
+      if (event.type === 'jump') {
+        if (state) stretchOnJump(state);
+        this.sfx?.play('jump');
+      } else if (event.type === 'land') {
+        if (state) squashOnLand(state);
+        this.sfx?.play('land');
+      } else if (event.type === 'stack') {
+        if (state) squashOnLand(state);
+        this.sfx?.play('stack');
+      } else if (event.type === 'fallOff') {
+        this.sfx?.play('fallOff');
+        // The world camera is the main camera; UI stays fixed. Phaser's shake
+        // intensity scales with camera width and zoom, so take out RENDER_SCALE.
+        this.cameras.main.shake(FEEDBACK.shake.duration, FEEDBACK.shake.intensity / RENDER_SCALE);
+      }
+    }
+    for (const state of this.squashStates) updateSquash(state, dt);
   }
 
   spawnPlayers() {
@@ -226,8 +257,10 @@ export class GameScene extends Phaser.Scene {
       this.pullStates.push(createPullState());
       this.checkpointStates.push(createCheckpointState());
       this.wobbleStates.push(createWobbleState());
+      this.squashStates.push(createSquashState());
       this.squareViews.push(new SquareView(this, body, this.palettes.current.players[i]));
     });
+    this.feedback = createFeedbackTracker(this.playerBodies.length);
   }
 
   resetLevel() {
@@ -239,6 +272,7 @@ export class GameScene extends Phaser.Scene {
     this.pullStates = [];
     this.checkpointStates = [];
     this.wobbleStates = [];
+    this.squashStates = [];
     this.world.removeAllBodies();
     resetHazards(this.hazards, this.world);
     this.loop.reset();
@@ -323,6 +357,7 @@ export class GameScene extends Phaser.Scene {
   // next level. After the last level, back to the title (US-6.1).
   completeLevel() {
     this.completed = true;
+    this.sfx?.play('win');
     if (this.progress) this.progress.complete(this.levelName);
     // A level launched from the level select returns to the grid (US-4.6).
     if (this.fromSelect) {
@@ -352,7 +387,7 @@ export class GameScene extends Phaser.Scene {
     const palette = this.palettes.current;
     this.squareViews.forEach((view, i) => {
       const state = this.wobbleStates[i];
-      view.render(alpha, state.lean * wobble.maxTilt);
+      view.render(alpha, state.lean * wobble.maxTilt, this.squashStates[i]);
       const flash = isWarning(state) && Math.floor(time / FLASH_MS) % 2 === 1;
       view.setColor(flash ? palette.exit : palette.players[i]);
     });

@@ -34,18 +34,24 @@ const NO_PRESS = { held: false, pressed: false, released: false };
  * @param {number} dt
  * @param {typeof PULL_UP} [pull]
  * @param {ReturnType<typeof import('./wobble.js').wobbleParams>} [wobble] none: the stack never wobbles
+ * @param {{ type: string, player?: number }[] | null} [events] optional sink for gameplay events (e.g. fallOff)
  */
-export function updatePlayers(players, world, movement, jump, dt, pull = PULL_UP, wobble = null) {
+export function updatePlayers(players, world, movement, jump, dt, pull = PULL_UP, wobble = null, events = null) {
   // Decisions first, for everyone, so neither player's update depends on
   // whether the other was processed before it: falling off a wobbling
   // stack (US-2.4)...
   if (wobble) {
-    for (const p of players) {
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
       if (!p.wobbleState) continue;
       const fall = updateWobble(p.body, p.wobbleState, wobble, dt);
       if (fall === 0) continue;
-      if (fallOff(p.body, fall, p.dismountState, world)) resetWobble(p.wobbleState);
-      else holdAtThreshold(p.wobbleState);
+      if (fallOff(p.body, fall, p.dismountState, world)) {
+        resetWobble(p.wobbleState);
+        if (events) events.push({ type: 'fallOff', player: i });
+      } else {
+        holdAtThreshold(p.wobbleState);
+      }
     }
   }
   // ...dismounts...

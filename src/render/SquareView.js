@@ -24,21 +24,30 @@ export class SquareView {
    * with the background, giving colors outside the palette).
    * @param {number} alpha 0..1 from the fixed-step loop
    * @param {number} [tilt] degrees, positive tipping right (clockwise)
+   * @param {{ sx: number, sy: number }} [squash] US-5.2 squash/stretch scale;
+   *   when not 1:1 the square scales about its bottom center so its feet stay put
    */
-  render(alpha, tilt = 0) {
+  render(alpha, tilt = 0, squash = null) {
     const b = this.body;
     const box = this.box;
     box.x = Math.round(b.prevX + (b.x - b.prevX) * alpha);
     box.y = Math.round(b.prevY + (b.y - b.prevY) * alpha);
     const r = this.rect;
+    const sx = squash ? squash.sx : 1;
+    const sy = squash ? squash.sy : 1;
     if (tilt === 0) {
-      r.setOrigin(0, 0).setPosition(box.x, box.y);
+      if (sx !== 1 || sy !== 1) {
+        r.setOrigin(0.5, 1).setPosition(box.x + box.width / 2, box.y + box.height);
+      } else {
+        r.setOrigin(0, 0).setPosition(box.x, box.y);
+      }
     } else if (tilt > 0) {
       r.setOrigin(1, 1).setPosition(box.x + box.width, box.y + box.height);
     } else {
       r.setOrigin(0, 1).setPosition(box.x, box.y + box.height);
     }
     r.setAngle(tilt);
+    if (typeof r.setScale === 'function') r.setScale(sx, sy);
   }
 
   setColor(color) {

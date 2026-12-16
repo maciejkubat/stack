@@ -164,9 +164,11 @@ Notes: the 15 levels are `levels/01-move.json` through `levels/15-finale.json`, 
 Notes: `LevelSelect` (`src/levels/LevelSelect.js`) holds the pure grid rules (5 × 3 cells, locked/open/completed, wrap left/right, launch only unlocked) and `LevelSelectScene` draws it, reachable from the title or lobby with L or by clicking the on-screen label. Arrow keys / A D / left stick or d-pad choose, jump / Enter / Space / click launches, and Esc / Backspace / gamepad Back or Start returns to where the grid was opened from. Completing or quitting a level launched from the grid returns to the grid with that level selected; progress unlocks the next level. See docs/levels.md.
 
 ### US-5.2 Feedback
-- [ ] T-5.2.1 Squash and stretch on jump and land.
-- [ ] T-5.2.2 Sound effects: jump, land, stack, fall off, win.
-- [ ] T-5.2.3 Screen shake on falling off.
+- [x] T-5.2.1 Squash and stretch on jump and land.
+- [x] T-5.2.2 Sound effects: jump, land, stack, fall off, win.
+- [x] T-5.2.3 Screen shake on falling off.
+
+Notes: see docs/feedback.md. Squash/stretch scales each square about its bottom center (`src/gameplay/squash.js`, `SquareView.render`) on jump/land/stack. Feedback events (`src/gameplay/feedback.js`) detect jump, land, stack and win; wobble fall-off raises `fallOff` from `updatePlayers`. Sound effects are synthesized with Web Audio (`src/audio/sfx.js`, no assets) and unlocked on first user gesture. Only fall-off shakes the world camera, lightly.
 
 ### US-5.5 Accessibility
 - [ ] T-5.5.1 Add a unique pattern or icon to each of the two squares.

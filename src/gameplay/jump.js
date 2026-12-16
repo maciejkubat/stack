@@ -134,6 +134,8 @@ export function createJumpState() {
     rising: false,
     // Cut speed for the current jump (boosted jumps have their own).
     cutVelocity: 0,
+    // True for the single step a jump starts (for feedback, US-5.2).
+    justJumped: false,
   };
 }
 
@@ -149,6 +151,7 @@ export function createJumpState() {
  * @param {JumpParams} p
  */
 export function updateJump(body, jump, state, p) {
+  state.justJumped = false;
   if (body.onGround) {
     state.airSteps = 0;
     state.jumped = false;
@@ -184,6 +187,7 @@ export function updateJump(body, jump, state, p) {
     }
     state.jumped = true;
     state.rising = true;
+    state.justJumped = true;
     state.sincePress = Infinity;
   } else if (state.rising) {
     if (body.vy >= 0) {

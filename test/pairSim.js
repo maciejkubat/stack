@@ -26,13 +26,13 @@ export const TS = PHYSICS.tileSize;
  *   returns one input per player for each step
  * @param {number} steps
  * @param {object} [jumpFeel] defaults to JUMP
- * @param {{ afterStep?: (step: number, ctx: { world, players }) => void, wobble?: object }} [options]
+ * @param {{ afterStep?: (step: number, ctx: { world, players }) => void, wobble?: object, events?: object[] }} [options]
  *   afterStep runs after each World.step, as the game does its checkpoint and fall checks; wobble
- *   (wobbleParams) turns on stack wobble (US-2.4)
+ *   (wobbleParams) turns on stack wobble (US-2.4); events collects gameplay events such as fallOff
  * @returns {{ world, bodies, states, players, history: { x, y, vx, vy, onGround, groundBody, rider, groundWasPartner, dismounting, pulled }[][] }}
  *   history[step][player]; groundBody / rider are body indices, or null
  */
-export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { afterStep = null, wobble = null } = {}) {
+export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { afterStep = null, wobble = null, events = null } = {}) {
   const p = jumpParams(jumpFeel, DT);
   const m = movementParams(MOVEMENT);
   const world = new World({
@@ -63,7 +63,7 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { af
         down: Boolean(input.down),
       });
     });
-    updatePlayers(players, world, m, p, DT, undefined, wobble);
+    updatePlayers(players, world, m, p, DT, undefined, wobble, events);
     world.step(DT);
     if (afterStep) afterStep(i, { world, players });
     history.push(
