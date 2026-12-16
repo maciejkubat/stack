@@ -36,8 +36,13 @@ game.registry.set('playerInput', services.playerInput);
 game.registry.set('palettes', services.palettes);
 game.registry.set('progress', services.progress);
 game.registry.set('sound', services.sound);
-// Unlock Web Audio on the first user gesture (browsers block autoplay).
-const unlockAudio = () => services.sound.unlock();
+game.registry.set('music', services.music);
+// Unlock Web Audio and start the looping music on the first user gesture
+// (browsers block autoplay).
+const unlockAudio = () => {
+  services.sound.unlock();
+  services.music.start();
+};
 window.addEventListener('keydown', unlockAudio, { once: true });
 window.addEventListener('pointerdown', unlockAudio, { once: true });
 

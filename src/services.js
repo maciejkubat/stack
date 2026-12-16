@@ -9,6 +9,7 @@ import { PaletteStore } from './render/PaletteStore.js';
 import { LEVEL_ORDER } from './levels/progress.js';
 import { ProgressStore } from './levels/ProgressStore.js';
 import { SoundBoard } from './audio/sfx.js';
+import { MusicPlayer } from './audio/music.js';
 
 // localStorage can be missing or throw (privacy settings); then the palette
 // choice just isn't remembered.
@@ -28,10 +29,12 @@ export function createServices() {
   });
   keyboard.attach(window, playerInput.keyboardCodes());
   const storage = browserStorage();
+  const sound = new SoundBoard();
   return {
     playerInput,
     palettes: new PaletteStore(PALETTES, storage),
     progress: new ProgressStore(LEVEL_ORDER, storage),
-    sound: new SoundBoard(),
+    sound,
+    music: new MusicPlayer({ getContext: () => sound.context() }),
   };
 }

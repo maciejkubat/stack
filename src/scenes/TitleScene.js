@@ -21,6 +21,7 @@ export class TitleScene extends Phaser.Scene {
   create() {
     this.playerInput = this.registry.get('playerInput');
     this.palettes = this.registry.get('palettes');
+    this.music = this.registry.get('music');
     this.cameras.main.setZoom(RENDER_SCALE);
     this.cameras.main.centerOn(VIEW.width / 2, VIEW.height / 2);
 
@@ -61,12 +62,18 @@ export class TitleScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.openLevelSelect());
     this.texts.push(this.levelSelectLabel);
+    this.musicLabel = this.add
+      .text(VIEW.width / 2 - 150, VIEW.height - 40, '', { ...TEXT, fontSize: '12px' })
+      .setOrigin(0.5, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.toggleMusic());
     this.paletteLabel = this.add.text(VIEW.width / 2, VIEW.height - 40, '', { ...TEXT, fontSize: '12px' }).setOrigin(0.5, 0);
-    this.texts.push(this.paletteLabel);
+    this.texts.push(this.musicLabel, this.paletteLabel);
     this.logo = this.add.graphics();
 
     this.input.keyboard.on('keydown-C', () => this.palettes.next());
     this.input.keyboard.on('keydown-L', () => this.openLevelSelect());
+    this.input.keyboard.on('keydown-M', () => this.toggleMusic());
     this.applyPalette(this.palettes.current);
     const unsubscribe = this.palettes.onChange((p) => this.applyPalette(p));
     this.events.once('shutdown', unsubscribe);
@@ -76,11 +83,21 @@ export class TitleScene extends Phaser.Scene {
     this.scene.start('LevelSelectScene', { returnScene: 'TitleScene' });
   }
 
+  updateMusicLabel() {
+    this.musicLabel.setText(`music: ${this.music?.muted ? 'off' : 'on'}  [M]`);
+  }
+
+  toggleMusic() {
+    this.music?.toggleMuted();
+    this.updateMusicLabel();
+  }
+
   applyPalette(palette) {
     this.cameras.main.setBackgroundColor(palette.background);
     document.body.style.background = cssColor(palette.background);
     for (const t of this.texts) t.setColor(cssColor(palette.text));
     this.paletteLabel.setText(`palette: ${palette.name}  [C]`);
+    this.updateMusicLabel();
 
     const g = this.logo;
     const x = (VIEW.width - LOGO.size) / 2;

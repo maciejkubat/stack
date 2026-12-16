@@ -38,6 +38,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.playerInput = this.registry.get('playerInput');
     this.palettes = this.registry.get('palettes');
     this.progress = this.registry.get('progress');
+    this.music = this.registry.get('music');
     this.returnScene = data.returnScene || 'TitleScene';
     this.state = new LevelSelect(LEVEL_ORDER, this.progress, { selected: data.selected ?? null });
     this.done = false;
@@ -62,16 +63,21 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         VIEW.width / 2,
         464,
-        '← → / A D: choose    jump W ↑ A / Enter / click: play    Esc / Backspace: back    C: palette',
+        '← → / A D: choose    jump W ↑ A / Enter / click: play    Esc / Backspace: back    C: palette    M: music',
         { ...TEXT, fontSize: '11px' },
       )
       .setOrigin(0.5, 0);
+    this.musicLabel = this.add
+      .text(VIEW.width / 2 - 110, VIEW.height - 26, '', { ...TEXT, fontSize: '12px' })
+      .setOrigin(0.5, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.toggleMusic());
     this.paletteLabel = this.add
-      .text(VIEW.width / 2, VIEW.height - 26, '', { ...TEXT, fontSize: '12px' })
+      .text(VIEW.width / 2 + 100, VIEW.height - 26, '', { ...TEXT, fontSize: '12px' })
       .setOrigin(0.5, 0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.palettes.next());
-    this.texts.push(this.detail, this.hint, this.paletteLabel);
+    this.texts.push(this.detail, this.hint, this.musicLabel, this.paletteLabel);
 
     // Keyboard-only keys not in the gameplay action set.
     this.input.keyboard.on('keydown-ENTER', () => this.launch());
@@ -79,6 +85,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ESC', () => this.back());
     this.input.keyboard.on('keydown-BACKSPACE', () => this.back());
     this.input.keyboard.on('keydown-C', () => this.palettes.next());
+    this.input.keyboard.on('keydown-M', () => this.toggleMusic());
 
     this.applyPalette(this.palettes.current);
     const unsubscribe = this.palettes.onChange((p) => this.applyPalette(p));
@@ -134,7 +141,17 @@ export class LevelSelectScene extends Phaser.Scene {
     document.body.style.background = cssColor(palette.background);
     for (const text of this.texts) text.setColor(cssColor(palette.text));
     this.paletteLabel.setText(`palette: ${palette.name}  [C]`);
+    this.updateMusicLabel();
     this.refresh();
+  }
+
+  updateMusicLabel() {
+    this.musicLabel.setText(`music: ${this.music?.muted ? 'off' : 'on'}  [M]`);
+  }
+
+  toggleMusic() {
+    this.music?.toggleMuted();
+    this.updateMusicLabel();
   }
 
   refresh() {

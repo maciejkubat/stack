@@ -11,6 +11,7 @@ Devices and controls for US-7.2 (input), the title and scene flow for US-6.1, th
 | Down (drop off with jump) | S | ↓ | D-pad down or stick down |
 | Restart: hold 0.5 s (in the lobby: press to leave, or with nobody in, to go back to the title) | R | Backspace | Back / Select |
 | Pause: open the pause menu (Resume / Restart / Quit) | Esc | Enter | Start |
+| Mute/unmute music (or click the music label) | M | M | — |
 
 Keys are bound by physical position (`KeyboardEvent.code`), so the halves stay in the same place on AZERTY and other layouts. The two halves share no keys. The names shown in the game come from `buttonNames` in `src/input/bindings.js`.
 

@@ -23,6 +23,7 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     this.playerInput = this.registry.get('playerInput');
     this.palettes = this.registry.get('palettes');
+    this.music = this.registry.get('music');
     this.cameras.main.setZoom(RENDER_SCALE);
     this.cameras.main.centerOn(VIEW.width / 2, VIEW.height / 2);
 
@@ -35,17 +36,23 @@ export class LobbyScene extends Phaser.Scene {
     this.slots = [0, 1].map((i) => this.createSlot(i));
     this.hint = this.addText(VIEW.width / 2, SLOT.y + SLOT.height + 40, '', {}).setOrigin(0.5, 0);
     this.backHint = this.addText(VIEW.width / 2, VIEW.height - 40, '', { fontSize: '12px' }).setOrigin(0.5, 0);
-    this.levelSelectLabel = this.addText(VIEW.width / 2, VIEW.height - 64, 'level select: L  (or click here)', {
+    this.levelSelectLabel = this.addText(VIEW.width / 2 - 140, VIEW.height - 64, 'level select: L  (or click here)', {
       fontSize: '12px',
     })
       .setOrigin(0.5, 0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.openLevelSelect());
+    this.musicLabel = this.addText(VIEW.width / 2 + 140, VIEW.height - 64, '', { fontSize: '12px' })
+      .setOrigin(0.5, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.toggleMusic());
 
+    this.updateMusicLabel();
     this.applyPalette(this.palettes.current);
     const unsubscribe = this.palettes.onChange((p) => this.applyPalette(p));
     this.events.once('shutdown', unsubscribe);
     this.input.keyboard.on('keydown-L', () => this.openLevelSelect());
+    this.input.keyboard.on('keydown-M', () => this.toggleMusic());
   }
 
   slotX(i) {
@@ -73,6 +80,15 @@ export class LobbyScene extends Phaser.Scene {
 
   openLevelSelect() {
     this.scene.start('LevelSelectScene', { returnScene: 'LobbyScene' });
+  }
+
+  updateMusicLabel() {
+    this.musicLabel.setText(`music: ${this.music?.muted ? 'off' : 'on'}  [M]`);
+  }
+
+  toggleMusic() {
+    this.music?.toggleMuted();
+    this.updateMusicLabel();
   }
 
   applyPalette(palette) {

@@ -67,6 +67,7 @@ export class GameScene extends Phaser.Scene {
     this.palettes = this.registry.get('palettes');
     this.progress = this.registry.get('progress');
     this.sfx = this.registry.get('sound');
+    this.music = this.registry.get('music');
     this.fromSelect = Boolean(data.fromSelect);
     this.returnScene = data.returnScene || 'TitleScene';
 
@@ -79,6 +80,10 @@ export class GameScene extends Phaser.Scene {
     this.levelStats = createLevelStats();
     this.level = this.loadChosenLevel(this.levelName);
     if (!this.level) return;
+    // Music (US-5.4): base track loops everywhere; player layers play in levels.
+    this.music?.setLevelActive(true);
+    this.music?.start();
+    this.events.once('shutdown', () => this.music?.setLevelActive(false));
     const { tileMap } = this.level;
     this.terrainView = new TerrainView(this, tileMap, this.palettes.current.terrain);
     this.cameraRig = new CameraRig(this, { w: tileMap.cols * tileMap.tileSize, h: tileMap.rows * tileMap.tileSize });
@@ -158,6 +163,7 @@ export class GameScene extends Phaser.Scene {
         .setDepth(DEPTH.ui),
     ];
     this.createPlayerBar();
+    this.createMusicButton();
     this.createPaletteButton();
     this.applyPalette(this.palettes.current);
 
@@ -185,6 +191,28 @@ export class GameScene extends Phaser.Scene {
       this.add.text(56 + i * 300, VIEW.height - 22, '', TEXT_STYLE).setDepth(DEPTH.ui),
     );
     this.uiTexts.push(...this.playerLabels);
+  }
+
+  // Click the label or press M to mute/unmute the music.
+  createMusicButton() {
+    this.musicButton = this.add
+      .text(VIEW.width - 230, VIEW.height - HUD.bottom / 2, '', TEXT_STYLE)
+      .setOrigin(1, 0.5)
+      .setDepth(DEPTH.ui)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.toggleMusic());
+    this.uiTexts.push(this.musicButton);
+    this.input.keyboard.on('keydown-M', () => this.toggleMusic());
+    this.updateMusicLabel();
+  }
+
+  updateMusicLabel() {
+    this.musicButton.setText(`music: ${this.music?.muted ? 'off' : 'on'}  [M]`);
+  }
+
+  toggleMusic() {
+    this.music?.toggleMuted();
+    this.updateMusicLabel();
   }
 
   // Click the label or press C to cycle palettes. The choice is remembered.
@@ -258,6 +286,8 @@ export class GameScene extends Phaser.Scene {
     // Feedback (US-5.2): squash/stretch, sounds and fall-off shake.
     const feedbackEvents = collectFeedbackEvents(this.feedback, players, stepEvents);
     this.applyFeedback(feedbackEvents, dt);
+    // Music layers (US-5.4): harmonize with a crossfade while stacked.
+    this.music?.setStacked(this.playerBodies.some((b) => isOnPartner(b)), dt);
     this.debug.recordStep(performance.now() - t0);
   }
 

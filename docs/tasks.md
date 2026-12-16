@@ -208,8 +208,10 @@ Notes: see docs/completion.md. `src/gameplay/completion.js` tracks simulated lev
 Notes: see docs/disconnect.md. `controllerWatch` detects an assigned disconnected gamepad after each input poll and freezes the level (fixed steps and gameplay input stop, including paused/completed screens). The disconnect overlay names the player and device needing reconnection; reconnecting the same gamepad resumes automatically, or a button press on a free gamepad or unused keyboard half takes over the slot. Devices are primed on reconnect so the press never leaks as a jump.
 
 ### US-5.4 Audio
-- [ ] T-5.4.1 Compose or source a quiet looping base track.
-- [ ] T-5.4.2 Add a musical layer per player that harmonizes when stacked, with a crossfade.
+- [x] T-5.4.1 Compose or source a quiet looping base track.
+- [x] T-5.4.2 Add a musical layer per player that harmonizes when stacked, with a crossfade.
+
+Notes: see docs/audio.md. Music is synthesized with Web Audio (no assets): a cheerful 64 s C-major loop (`src/audio/music.js`, 32 bars at 120 BPM) with a quiet chord pad and bright plucked arpeggio plays everywhere once the first user gesture unlocks audio. During a level each player has a 32-beat musical layer; apart, the solo layers alternate even/odd beats, and while one square is standing on the partner both layers crossfade over 0.8 s into consonant harmony (thirds/fourths/fifths). Player layers mute outside levels while the base pad and arpeggio keep looping. `test/music.test.js` checks the loop length/timing, arpeggio, interval harmony, crossfade gains and scheduling with a fake AudioContext.
 
 ### US-5.6 Palette choice (built early, on request)
 - [x] T-5.6.1 Design three more palettes (one light) that pass the palette criteria, and check every palette in the tests.
