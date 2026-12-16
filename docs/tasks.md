@@ -171,9 +171,11 @@ Notes: `LevelSelect` (`src/levels/LevelSelect.js`) holds the pure grid rules (5 
 Notes: see docs/feedback.md. Squash/stretch scales each square about its bottom center (`src/gameplay/squash.js`, `SquareView.render`) on jump/land/stack. Feedback events (`src/gameplay/feedback.js`) detect jump, land, stack and win; wobble fall-off raises `fallOff` from `updatePlayers`. Sound effects are synthesized with Web Audio (`src/audio/sfx.js`, no assets) and unlocked on first user gesture. Only fall-off shakes the world camera, lightly.
 
 ### US-5.5 Accessibility
-- [ ] T-5.5.1 Add a unique pattern or icon to each of the two squares.
+- [x] T-5.5.1 Add a unique pattern or icon to each of the two squares.
 - [ ] T-5.5.2 Build a remappable controls screen.
 - [ ] T-5.5.3 Persist control settings.
+
+Notes: each player square now has its unique UI marker cut into it in the palette's background color: player 1 a circle, player 2 a triangle (`PLAYER_MARKERS`, drawn by `SquareView` via `drawMarker`). The marker follows the square's position, lean tilt and squash/stretch, and recolors with the palette; `test/squareView.test.js` checks the two distinct shapes and transforms.
 
 ### US-6.2 Pause
 - [x] T-6.2.1 Pause menu (resume, restart, quit), openable by either player.

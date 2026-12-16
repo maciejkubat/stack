@@ -213,7 +213,10 @@ export class GameScene extends Phaser.Scene {
     this.hudBars.fillRect(0, VIEW.height - HUD.bottom, VIEW.width, HUD.bottom);
     this.markersView.setColors(palette, cssColor);
     this.hazardView.setColors(palette);
-    this.squareViews.forEach((view, i) => view.setColor(palette.players[i]));
+    this.squareViews.forEach((view, i) => {
+      view.setColor(palette.players[i]);
+      view.setMarkerColor(palette.background);
+    });
     for (const text of this.uiTexts) text.setColor(cssColor(palette.text));
     this.playerMarkers.clear();
     palette.players.forEach((color, i) => drawMarker(this.playerMarkers, i, 46 + i * 300, VIEW.height - 15, 12, color));
@@ -291,7 +294,12 @@ export class GameScene extends Phaser.Scene {
       this.checkpointStates.push(createCheckpointState());
       this.wobbleStates.push(createWobbleState());
       this.squashStates.push(createSquashState());
-      this.squareViews.push(new SquareView(this, body, this.palettes.current.players[i]));
+      this.squareViews.push(
+        new SquareView(this, body, this.palettes.current.players[i], {
+          player: i,
+          markerColor: this.palettes.current.background,
+        }),
+      );
     });
     this.feedback = createFeedbackTracker(this.playerBodies.length);
   }

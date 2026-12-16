@@ -85,6 +85,18 @@ test('what is drawn: the two squares never show a gap or overlap, at any interpo
         r.setAngle = (angle) => Object.assign(r, { angle });
         return r;
       },
+      graphics: () => {
+        const g = {};
+        g.setDepth = () => g;
+        g.setPosition = () => g;
+        g.setAngle = () => g;
+        g.setScale = () => g;
+        g.clear = () => g;
+        g.fillStyle = () => g;
+        g.fillCircle = () => g;
+        g.fillTriangle = () => g;
+        return g;
+      },
     },
   };
   // Falling from a fractional height, walking, stopping: lots of fractional positions.

@@ -36,7 +36,7 @@ Every palette must meet these criteria. `test/palette.test.js` checks all of the
 2. **The two players must be clearly different, including for color-blind players.** Color difference is measured as distance in the OKLab color space, where about 0.02 is just noticeable. The worst case across normal vision and simulated protanopia, deuteranopia and tritanopia (Machado et al., 2009) must be at least **0.15**.
 3. **The exit can't be mistaken for a player.** The same worst-case distance from each player must be at least **0.1**.
 
-The colors can't all have 3:1 contrast against each other, because there isn't enough range between black and white for that. So the two players are told apart by hue, plus a small brightness difference. Every palette pairs a warm player 1 (yellow or orange) with a blue player 2, because that pairing stays distinct across all three types of color blindness. Other pairings tried, such as salmon with cyan or orange with mint, failed criterion 2. Telling the players apart by shape or pattern as well is US-5.5 (accessibility).
+The colors can't all have 3:1 contrast against each other, because there isn't enough range between black and white for that. So the two players are told apart by hue, plus a small brightness difference. Every palette pairs a warm player 1 (yellow or orange) with a blue player 2, because that pairing stays distinct across all three types of color blindness. Other pairings tried, such as salmon with cyan or orange with mint, failed criterion 2. As well as color, each square carries its player's marker shape cut out in the palette background color: player 1 a circle, player 2 a triangle (T-5.5.1).
 
 ## Measurements
 
