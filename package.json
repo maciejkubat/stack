@@ -7,15 +7,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:web": "vite build",
+    "build:desktop": "node scripts/build-desktop.js",
     "preview": "vite preview",
     "test": "node --test",
     "palette": "node scripts/palette-report.js",
     "levels": "node scripts/check-levels.js"
   },
+  "main": "desktop/main.cjs",
   "dependencies": {
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.0",
     "vite": "^8.4.4"
   }
 }

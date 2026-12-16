@@ -220,9 +220,11 @@ Notes: see docs/audio.md. Music is synthesized with Web Audio (no assets): a che
 - [x] T-5.6.4 Draw player labels in the UI text color with a player-color swatch, so labels meet text contrast in every palette.
 
 ### US-7.4 Build and distribution
-- [ ] T-7.4.1 Script a one-command desktop build.
-- [ ] T-7.4.2 Optional: a web build.
-- [ ] T-7.4.3 Write a README with controls and build steps.
+- [x] T-7.4.1 Script a one-command desktop build.
+- [x] T-7.4.2 Optional: a web build.
+- [x] T-7.4.3 Write a README with controls and build steps.
+
+Notes: `npm run build:desktop` runs `scripts/build-desktop.js`, which builds the web bundle, stages it with the Electron shell `desktop/main.cjs`, and packages it with `@electron/packager` into `release/Stack-<platform>-<arch>/` (verified on darwin-arm64: `release/Stack-darwin-arm64/Stack.app`). `npm run build:web` / `npm run build` produces the static site in `dist/`; `npm run preview` serves it. `README.md` documents controls, menus, levels, tests/checks, development URLs, web build and desktop build steps. Electron/Packager are dev dependencies and `release/` + `.desktop-stage/` are gitignored.
 
 **Milestone C: Release candidate.**
 
