@@ -11,6 +11,9 @@ const game = new Phaser.Game({
   height: VIEW.height,
   // Default palette; scenes apply the player's chosen palette on start.
   backgroundColor: PALETTES[0].background,
+  // No multisampling: the camera zooms to fractional scales (US-5.3), and
+  // blended edge pixels would be colors outside the palette (docs/palette.md).
+  antialiasGL: false,
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

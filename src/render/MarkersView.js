@@ -24,12 +24,21 @@ export class MarkersView {
     // For each checkpoint, the players whose checkpoint it is.
     this.owners = level.checkpoints.map(() => []);
     this.graphics = scene.add.graphics().setDepth(DEPTH.markers);
-    const { x, y, w } = level.exit.bounds;
-    this.label = scene.add
-      .text(x + w / 2, y - 6, '', textStyle)
-      .setOrigin(0.5, 1)
-      .setDepth(DEPTH.markers);
+    // Fixed on screen (readable at any zoom), placed above the door each frame.
+    this.label = scene.add.text(0, 0, '', textStyle).setOrigin(0.5, 1).setDepth(DEPTH.ui);
     this.setProgress(0);
+  }
+
+  /**
+   * Put the label above the door, wherever the camera has it on screen;
+   * hidden when the door is out of view.
+   * @param {import('./CameraRig.js').CameraRig} rig
+   */
+  placeLabel(rig) {
+    const { x, y, w } = this.level.exit.bounds;
+    const at = rig.toScreen(x + w / 2, y);
+    this.label.setPosition(Math.round(at.x), Math.round(at.y) - 6);
+    this.label.setVisible(rig.isOnScreen(at.x, at.y));
   }
 
   /** @param {number} inside how many squares are in the exit */

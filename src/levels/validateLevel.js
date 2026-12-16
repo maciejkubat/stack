@@ -4,7 +4,7 @@
 //
 // Pure JS (no Phaser) so it can be unit tested in Node.
 
-import { FORMAT_VERSION, MIN_EXIT_TILES, TILES, TILE_NAMES } from './format.js';
+import { FORMAT_VERSION, MAX_LEVEL_TILES, MIN_EXIT_TILES, TILES, TILE_NAMES } from './format.js';
 import { loadLevel } from './loadLevel.js';
 
 const FIELDS = ['format', 'name', 'map'];
@@ -63,6 +63,15 @@ export function validateLevel(data) {
       problems.push(`map row ${i + 1} is ${row.length} tiles wide, but row 1 is ${width}: every row must be the same width`);
     }
   });
+
+  // The camera can always show both squares only if the whole level fits on
+  // screen at its minimum zoom (US-5.3).
+  const widest = Math.max(...map.map((row) => row.length));
+  if (widest > MAX_LEVEL_TILES.cols || map.length > MAX_LEVEL_TILES.rows) {
+    problems.push(
+      `the map is ${widest} × ${map.length} tiles, but at most ${MAX_LEVEL_TILES.cols} × ${MAX_LEVEL_TILES.rows} fit on screen with the squares still readable`,
+    );
+  }
 
   const allowed = Object.values(TILES);
   const unknown = [];

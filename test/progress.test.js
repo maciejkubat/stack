@@ -44,7 +44,8 @@ test('the level order: each exists, no repeats, and nextLevel walks it to the en
   const files = levelNames();
   for (const name of LEVEL_ORDER) assert.ok(files.includes(name), `levels/${name}.json is missing`);
   assert.equal(new Set(LEVEL_ORDER).size, LEVEL_ORDER.length);
-  assert.deepEqual(LEVEL_ORDER, ['ceiling', 'wall', 'gap']);
+  assert.deepEqual(LEVEL_ORDER, ['pits', 'ceiling', 'wall', 'gap']);
+  assert.equal(nextLevel('pits'), 'ceiling');
   assert.equal(nextLevel('ceiling'), 'wall');
   assert.equal(nextLevel('wall'), 'gap');
   assert.equal(nextLevel('gap'), null, 'the last level has no next');

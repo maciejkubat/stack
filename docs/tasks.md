@@ -105,12 +105,14 @@ Notes: done together with drawing the exit as a door and checkpoints as flags. W
 - [x] T-4.4.3 Kill zone for falling below the level, with respawn.
 - [x] T-4.4.4 Checkpoint tiles that save the respawn point.
 
-Notes: restart is a 0.5 s hold; the reset itself happens within the frame (485 ms from key down to reset in the browser). Checkpoints are per square, so neither can skip a challenge by respawning at a flag only the other reached; a square that falls before reaching any flag resets the level, as the story allows. Levels are now validated to have each checkpoint standing on a solid tile. Added the Pits test level (not in the run) to try it.
+Notes: restart is a 0.5 s hold; the reset itself happens within the frame (485 ms from key down to reset in the browser). Checkpoints are per square, so neither can skip a challenge by respawning at a flag only the other reached; a square that falls before reaching any flag resets the level, as the story allows. Levels are now validated to have each checkpoint standing on a solid tile. Added the Pits level to try it (since moved to the start of the run).
 
 ### US-5.3 Camera
-- [ ] T-5.3.1 Compute a bounding box around both squares.
-- [ ] T-5.3.2 Smooth pan and zoom to fit, with a minimum and maximum zoom.
-- [ ] T-5.3.3 Clamp the camera to the level bounds.
+- [x] T-5.3.1 Compute a bounding box around both squares.
+- [x] T-5.3.2 Smooth pan and zoom to fit, with a minimum and maximum zoom.
+- [x] T-5.3.3 Clamp the camera to the level bounds.
+
+Notes: zoom 0.6 to 1, padding around the pair, and a hard rule that both squares are always fully in view however the easing lags. The level is drawn between a top bar (hints) and a bottom bar (players), by its own camera; the UI has a fixed camera, so the hints no longer overlap the level. Levels are limited to 50 × 25 tiles (what fits at the minimum zoom) and validated. Multisampling is off so zoomed edges stay in the palette. Added the Big test level (50 × 25). See docs/camera.md.
 
 ### US-6.1 Title and lobby
 - [ ] T-6.1.1 Title screen with a single "start" prompt.

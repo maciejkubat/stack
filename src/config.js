@@ -6,6 +6,33 @@ export const VIEW = {
   height: 540,
 };
 
+// Screen bars above and below the level (US-5.3): the hints and palette
+// button on top, the players' devices below. The level is drawn between them.
+export const HUD = {
+  top: 28, // px
+  bottom: 28, // px
+};
+
+// The part of the screen the level is drawn in, between the bars.
+export const WORLD_VIEW = Object.freeze({ w: VIEW.width, h: VIEW.height - HUD.top - HUD.bottom });
+
+// The shared camera (US-5.3): frames both squares, zooming out as they move
+// apart, and never shows anything outside the level.
+export const CAMERA = {
+  // Level kept in view around the squares, so you can see where you're going.
+  padding: { x: 160, y: 96 }, // px
+  // Never closer than 1:1 (squares at their full 32 px)...
+  maxZoom: 1,
+  // ...and never further out than this, where squares are 19 px: the smallest
+  // that still reads clearly. It also limits the level size: every level
+  // must fit on screen at this zoom (checked by validateLevel).
+  minZoom: 0.6,
+  // Smoothing: how quickly the camera catches up (time constants: about 63%
+  // of the way there after this long, 95% after three times it).
+  panTime: 0.12, // s
+  zoomTime: 0.3, // s
+};
+
 export const PHYSICS = {
   stepHz: 60,
   // Catch-up cap per rendered frame; beyond this, time is dropped.

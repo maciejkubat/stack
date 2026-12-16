@@ -1,3 +1,6 @@
+import { HUD } from '../config.js';
+import { DEPTH } from '../render/depth.js';
+
 // Rolling window for step timing stats.
 const SAMPLES = 120;
 
@@ -32,18 +35,18 @@ export class DebugOverlay {
     this.inputLines = inputLines;
     this.stepTimes = [];
 
-    this.tileLayer = scene.add.graphics().setDepth(1000);
-    this.bodyLayer = scene.add.graphics().setDepth(1001);
+    this.tileLayer = scene.add.graphics().setDepth(DEPTH.debugWorld);
+    this.bodyLayer = scene.add.graphics().setDepth(DEPTH.debugWorld + 1);
     this.text = scene.add
-      // Below the palette button.
-      .text(40, 64, '', {
+      // Fixed on screen, below the top bar.
+      .text(16, HUD.top + 12, '', {
         fontFamily: 'monospace',
         fontSize: '13px',
         color: '#e6e6e6',
         backgroundColor: '#000000b0',
         padding: { x: 8, y: 6 },
       })
-      .setDepth(1002);
+      .setDepth(DEPTH.debugText);
 
     this.drawTileOutlines();
     this.setVisible(false);
@@ -78,7 +81,7 @@ export class DebugOverlay {
       }
     }
 
-    // The level's exit and checkpoints (not drawn in the game yet: US-4.1, US-4.4).
+    // The level's exit zone and checkpoint tiles.
     if (!this.level) return;
     g.lineStyle(2, STYLE.exit, 1);
     for (const { col, row } of this.level.exit.tiles) g.strokeRect(col * ts + 2, row * ts + 2, ts - 4, ts - 4);

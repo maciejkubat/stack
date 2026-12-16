@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, RESTART, VIEW } from '../config.js';
+import { HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, RESTART, VIEW } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
 import { createRestartHold, updateRestartHolds } from '../gameplay/restart.js';
@@ -25,6 +25,7 @@ import { TerrainView } from '../render/TerrainView.js';
 import { RopeView } from '../render/RopeView.js';
 import { MarkersView } from '../render/MarkersView.js';
 import { RestartView } from '../render/RestartView.js';
+import { CameraRig } from '../render/CameraRig.js';
 
 // Text color comes from the palette (see applyPalette).
 const TEXT_STYLE = { fontFamily: 'monospace', fontSize: '13px' };
@@ -46,6 +47,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.level) return;
     const { tileMap } = this.level;
     this.terrainView = new TerrainView(this, tileMap, this.palettes.current.terrain);
+    this.cameraRig = new CameraRig(this, { w: tileMap.cols * tileMap.tileSize, h: tileMap.rows * tileMap.tileSize });
 
     // Settings re-derived whenever they change, so they can be tuned live
     // from the browser console (window.stack in main.js).
@@ -95,15 +97,17 @@ export class GameScene extends Phaser.Scene {
     this.debug.setVisible(params.has('debug'));
     this.input.keyboard.on('keydown-BACKTICK', () => this.debug.toggle());
 
+    // The bars above and below the level (filled in applyPalette).
+    this.hudBars = this.add.graphics().setDepth(DEPTH.hud);
     this.uiTexts = [
       this.add
         .text(
-          VIEW.width - 40,
-          40,
-          'move A D / ← →   jump W / ↑   drop off S+W / ↓+↑\npull up: hold S / ↓ at a wall top   restart: hold R / Bksp   debug `',
-          { ...TEXT_STYLE, align: 'right' },
+          VIEW.width - 16,
+          HUD.top / 2,
+          'move A D / ← →  jump W / ↑  drop off S+W / ↓+↑  pull up: hold S / ↓  restart: hold R / Bksp  debug `',
+          TEXT_STYLE,
         )
-        .setOrigin(1, 0)
+        .setOrigin(1, 0.5)
         .setDepth(DEPTH.ui),
     ];
     this.createPlayerBar();
@@ -139,7 +143,8 @@ export class GameScene extends Phaser.Scene {
   // Click the label or press C to cycle palettes. The choice is remembered.
   createPaletteButton() {
     this.paletteButton = this.add
-      .text(40, 40, '', TEXT_STYLE)
+      .text(16, HUD.top / 2, '', TEXT_STYLE)
+      .setOrigin(0, 0.5)
       .setDepth(DEPTH.ui)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.palettes.next());
@@ -154,6 +159,10 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(palette.background);
     document.body.style.background = cssColor(palette.background);
     this.terrainView.setColor(palette.terrain);
+    this.hudBars.clear();
+    this.hudBars.fillStyle(palette.background);
+    this.hudBars.fillRect(0, 0, VIEW.width, HUD.top);
+    this.hudBars.fillRect(0, VIEW.height - HUD.bottom, VIEW.width, HUD.bottom);
     this.markersView.setColors(palette, cssColor);
     this.squareViews.forEach((view, i) => view.setColor(palette.players[i]));
     for (const text of this.uiTexts) text.setColor(cssColor(palette.text));
@@ -206,6 +215,7 @@ export class GameScene extends Phaser.Scene {
     this.loop.reset();
     this.spawnPlayers();
     this.markersView.setCheckpoints(this.checkpointStates);
+    this.cameraRig.snap();
   }
 
   movementLines() {
@@ -294,14 +304,16 @@ export class GameScene extends Phaser.Scene {
     const h = 92;
     const x = (VIEW.width - w) / 2;
     const y = (VIEW.height - h) / 2;
-    const g = this.add.graphics().setDepth(DEPTH.ui + 1);
+    const g = this.add.graphics().setDepth(DEPTH.banner);
     g.fillStyle(palette.exit);
     g.fillRect(x - 3, y - 3, w + 6, h + 6);
     g.fillStyle(palette.background);
     g.fillRect(x, y, w, h);
     const style = { ...TEXT_STYLE, color: cssColor(palette.text) };
-    this.add.text(VIEW.width / 2, y + 22, title, { ...style, fontSize: '22px' }).setOrigin(0.5, 0).setDepth(DEPTH.ui + 2);
-    this.add.text(VIEW.width / 2, y + 58, subtitle, style).setOrigin(0.5, 0).setDepth(DEPTH.ui + 2);
+    this.add.text(VIEW.width / 2, y + 22, title, { ...style, fontSize: '22px' }).setOrigin(0.5, 0).setDepth(DEPTH.banner + 1);
+    this.add.text(VIEW.width / 2, y + 58, subtitle, style).setOrigin(0.5, 0).setDepth(DEPTH.banner + 1);
+    // The game is frozen from here, so the rig won't run again: place the banner now.
+    this.cameraRig.assignCameras();
   }
 
   update(time, delta) {
@@ -315,6 +327,8 @@ export class GameScene extends Phaser.Scene {
     for (const view of this.squareViews) view.render(alpha);
     this.ropeView.render(this.playerControls(), this.squareViews, this.palettes.current);
     this.restartView.render(this.restartHolds, this.squareViews, RESTART.holdTime, this.palettes.current);
+    this.cameraRig.update(this.squareViews.map((v) => v.rect), delta / 1000);
+    this.markersView.placeLabel(this.cameraRig);
 
     this.playerLabels.forEach((label, i) => {
       const device = this.playerInput.slots.deviceFor(i);

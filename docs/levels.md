@@ -21,7 +21,7 @@ Levels for US-7.3 (level format and editor workflow). Each level is one JSON fil
 |---|---|
 | `format` | The format version. This game reads version 1. Bump it if the format changes incompatibly. |
 | `name` | The level's name, shown to players. |
-| `map` | One string per row of tiles, top to bottom. Every row must be the same length. Each tile is 32 × 32 px, the size of a player's square. |
+| `map` | One string per row of tiles, top to bottom. Every row must be the same length, and the map at most 50 × 25 tiles (so the camera can always show both squares, still readable; see [camera.md](camera.md)). Each tile is 32 × 32 px, the size of a player's square. |
 
 ## Map legend
 
@@ -50,7 +50,7 @@ New files in `levels/` are picked up automatically (`src/levels/index.js` bundle
 
 ## Level order and completing a level
 
-The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Low Ceiling (`ceiling`), The Wall (`wall`), then The Gap (`gap`), easiest first. The sandbox is a playground (`?level=sandbox`), not part of the run.
+The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Pits (`pits`), Low Ceiling (`ceiling`), The Wall (`wall`), then The Gap (`gap`), easiest first. The sandbox (`?level=sandbox`) and Big (`?level=big`, the camera test) are playgrounds, not part of the run.
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
 - **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows a banner, "<level>: complete!" with the next level's name, and 1.5 s later the next level starts (`LEVEL_FLOW.completeDelay` in `src/config.js`).
@@ -67,7 +67,7 @@ The code is in `src/gameplay/restart.js` and `src/gameplay/respawn.js`, and the 
 - **Falling out:** a square whose top is 32 px below the bottom of the map (`RESTART.fallMargin`) has fallen out. It respawns at its checkpoint, standing still. If it hasn't reached one yet, the level resets for both, which is always a safe place to start again from.
 - **Where it respawns:** on the flag's tile. If the partner is standing there, on top of the partner; if that is blocked too, beside the flag, else the first free spot above it.
 
-Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. The test level **Pits** (`?play&level=pits`, not in the run) has a checkpoint between two pits, for trying it out.
+Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. The level **Pits** (`?play&level=pits`, now the first in the run) has a checkpoint between two pits.
 
 ### Checks
 
@@ -104,7 +104,7 @@ The game always loads through `parseLevel` (`src/levels/validateLevel.js`), whic
 
 - the file is a JSON object with only the fields `format`, `name` and `map` (so a typo like `nmae` is caught)
 - `format` is 1, and `name` is a non-empty string
-- `map` is a non-empty list of strings, with every row the same width
+- `map` is a non-empty list of strings, with every row the same width, and at most 50 × 25 tiles
 - every map character is in the legend (the first ten unknown ones are listed, the rest counted)
 - there is exactly one `1` and exactly one `2`
 - the exit has at least 2 tiles, all connected side by side or one above the other (diagonal doesn't count)

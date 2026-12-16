@@ -7,6 +7,9 @@
 //     "map": ["#####", "#1.2#", ...]   one string per row of tiles
 //   }
 
+import { CAMERA, PHYSICS, WORLD_VIEW } from '../config.js';
+import { maxLevelTiles } from '../render/camera.js';
+
 /** The only format version this game reads. */
 export const FORMAT_VERSION = 1;
 
@@ -32,3 +35,9 @@ export const TILE_NAMES = Object.freeze({
 
 /** The fewest exit tiles a level may have: both squares must fit in the exit. */
 export const MIN_EXIT_TILES = 2;
+
+/**
+ * The largest map, in tiles: what fits on screen at the camera's minimum
+ * zoom (US-5.3), so both squares can always be in view, still readable.
+ */
+export const MAX_LEVEL_TILES = Object.freeze(maxLevelTiles(WORLD_VIEW, CAMERA, PHYSICS.tileSize));

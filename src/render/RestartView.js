@@ -13,7 +13,7 @@ const MARK_W = 2; // px
 export class RestartView {
   /** @param {import('phaser').Scene} scene */
   constructor(scene) {
-    this.graphics = scene.add.graphics().setDepth(DEPTH.ui);
+    this.graphics = scene.add.graphics().setDepth(DEPTH.restartBars);
   }
 
   /**
