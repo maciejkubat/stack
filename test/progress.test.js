@@ -33,7 +33,7 @@ test('every progression level has a scripted solution, and is completed only whe
   assert.deepEqual(Object.keys(SOLVERS).sort(), LEVEL_ORDER.slice().sort());
   for (const name of LEVEL_ORDER) {
     const lvl = loadLevelFile(name);
-    const { history, events } = runLevel(name, SOLVERS[name](lvl), 900);
+    const { history, events } = runLevel(name, SOLVERS[name](lvl), 3600);
     assert.deepEqual(events, [], `${name}: the scripted solution should not die or reset`);
     const doneAt = history.findIndex((h) => isLevelComplete(lvl, h.map((s) => ({ ...s, w: 32, h: 32 }))));
     assert.ok(doneAt > 0, `${name} never completed`);

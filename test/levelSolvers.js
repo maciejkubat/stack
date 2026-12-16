@@ -340,6 +340,72 @@ function doorSplitSolver(level, { preSpikes = [] } = {}) {
   return script;
 }
 
+
+const nearLock = (body, x, tol = 4) =>
+  body.onGround && Math.abs(body.x - x) <= tol && Math.abs(body.vx) < 12;
+const nearTarget = (body, x, tol = 4) => body.onGround && Math.abs(body.x - x) <= tol;
+
+/** Crosses a vertical moving platform: wait, board two squares, ride to the top. */
+function makeVerticalCrosser(def, { leftTargets, offsets = [0, TS], endTol = 4 }) {
+  let phase = 'edge';
+  let jump1 = 0;
+  let jump2 = 0;
+  return {
+    get done() {
+      return phase === 'done';
+    },
+    input([p1, p2], platform) {
+      if (phase === 'edge') {
+        const at1 = Math.abs(p1.x - leftTargets[0]) <= 3 && Math.abs(p1.vx) < 12;
+        const at2 = Math.abs(p2.x - leftTargets[1]) <= 3 && Math.abs(p2.vx) < 12;
+        if (at1 && at2 && p1.onGround && p2.onGround && platform.y >= def.fromY - 2) {
+          phase = 'board';
+          jump1 = 0;
+          jump2 = 0;
+        }
+        return [{ moveX: toward(p1, leftTargets[0], 2) }, { moveX: toward(p2, leftTargets[1], 2) }];
+      }
+      if (phase === 'board') {
+        const t1 = platform.x + offsets[0];
+        const t2 = platform.x + offsets[1];
+        const on1 = p1.groundBody === platform;
+        const on2 = p2.groundBody === platform;
+        if (on1 && on2 && Math.abs(p1.x - t1) <= 3 && Math.abs(p2.x - t2) <= 3) {
+          phase = 'ride';
+          return [{}, {}];
+        }
+        let j1 = false;
+        if (on1) jump1 = 0;
+        else if (jump1 > 0) {
+          jump1 -= 1;
+          j1 = true;
+        } else if (p1.onGround) {
+          jump1 = 9;
+          j1 = true;
+        }
+        let j2 = false;
+        if (on2) jump2 = 0;
+        else if (jump2 > 0) {
+          jump2 -= 1;
+          j2 = true;
+        } else if (p2.onGround) {
+          jump2 = 9;
+          j2 = true;
+        }
+        return [
+          { moveX: toward(p1, t1, 1), jump: j1 },
+          { moveX: toward(p2, t2, 1), jump: j2 },
+        ];
+      }
+      if (phase === 'ride') {
+        if (platform.y <= def.toY + endTol) phase = 'done';
+        return [{}, {}];
+      }
+      return [{}, {}];
+    },
+  };
+}
+
 export const SOLVERS = {
   // 1. Move: both walk side by side into the exit.
   '01-move': (level) => {
@@ -419,11 +485,18 @@ export const SOLVERS = {
     return script;
   },
 
-  // 6. Spikes: hop the three spikes, one player at a time.
+  // 6. Spikes: a longer gauntlet of single and double spikes with checkpoints.
   '06-spikes': (level) => {
-    const spikes = [{ x: 8 * TS, width: TS }, { x: 14 * TS, width: TS }, { x: 20 * TS, width: TS }];
-    const run1 = new Runner();
-    const run2 = new Runner();
+    const spikes = [
+      { x: 7 * TS, width: TS },
+      { x: 13 * TS, width: 2 * TS },
+      { x: 20 * TS, width: TS },
+      { x: 25 * TS, width: 2 * TS },
+      { x: 32 * TS, width: TS },
+      { x: 38 * TS, width: 2 * TS },
+    ];
+    const run1 = new Runner({ lead: 30 });
+    const run2 = new Runner({ lead: 30 });
     const { x, w } = level.exit.bounds;
     const near = x;
     const far = x + Math.max(TS, w - 2 * TS);
@@ -445,133 +518,58 @@ export const SOLVERS = {
     return script;
   },
 
-  // 7. Platform: wait for the platform, both ride across the pit, walk to exit.
+  // 7. Platform: three moving platforms across three pits and two islands.
   '07-platform': (level) => {
-    const run1 = new Runner();
-    const run2 = new Runner();
-    const def = level.platforms[0];
-    const { x, w } = level.exit.bounds;
-    const near = x;
-    const far = x + Math.max(TS, w - 2 * TS);
-    let crosser = null;
-    let phase = 'ride';
-    let leftTargets = [256, 288];
-    const log = [];
-    const script = (i, bodies, ctx) => {
-      const platform = ctx.hazards.platforms[0].body;
-      if (!crosser) crosser = makeCrosser(def, { leftTargets, offsets: [4, 40] });
-      if (phase === 'ride') {
-        const inputs = crosser.input(bodies, platform);
-        if (crosser.done) {
-          phase = 'exit';
-          log.push(`${i}:exit`);
-        }
-        return inputs;
-      }
-      return [run1.input(bodies[0], near), run2.input(bodies[1], far)];
-    };
-    script.log = log;
-    return script;
-  },
-
-  // 8. Doors: pressure-button split across the 5-tile door.
-  '08-doors': (level) => doorSplitSolver(level),
-
-  // 9. Gauntlet: spike, platform ride, then a double spike.
-  '09-gauntlet': (level) => {
-    const def = level.platforms[0];
-    const { x, w } = level.exit.bounds;
-    const near = x;
-    const far = x + Math.max(TS, w - 2 * TS);
-    const leftSpikes = [{ x: 6 * TS, width: TS }];
-    const rightSpikes = [{ x: 21 * TS, width: TS * 2 }];
-    const left1 = new Runner();
-    const left2 = new Runner();
-    const right1 = new Runner({ lead: 30 });
-    const right2 = new Runner({ lead: 30 });
-    let crosser = null;
-    let phase = 'to-edge';
-    const log = [];
-    const script = (i, bodies, ctx) => {
-      const platform = ctx.hazards.platforms[0].body;
-      if (!crosser) {
-        crosser = makeCrosser(def, { leftTargets: [256, 288], offsets: [4, 40] });
-      }
-      const [p1, p2] = bodies;
-      if (phase === 'to-edge') {
-        const inp2 = left2.input(p2, 288, leftSpikes);
-        const inp1 = left1.input(p1, 256, leftSpikes);
-        if (
-          p1.onGround && p2.onGround &&
-          Math.abs(p1.x - 256) <= 5 && Math.abs(p2.x - 288) <= 5
-        ) {
-          phase = 'platform';
-          log.push(`${i}:platform`);
-        }
-        return [inp1, inp2];
-      }
-      if (phase === 'platform') {
-        const inputs = crosser.input(bodies, platform);
-        if (crosser.done) {
-          phase = 'exit';
-          log.push(`${i}:exit`);
-        }
-        return inputs;
-      }
-      return [right1.input(p1, near, rightSpikes), right2.input(p2, far, rightSpikes)];
-    };
-    script.log = log;
-    return script;
-  },
-
-  // 10. Split: one spike, then the button/door split.
-  '10-split': (level) => doorSplitSolver(level, { preSpikes: [7 * TS] }),
-
-  // 11. Wobble: carry the top square up three steps.
-  '11-wobble': (level) => carryStepsSolver(level, [7 * TS, 13 * TS, 19 * TS]),
-
-  // 12. Ferry: cross two platforms, walking through the low tunnel between.
-  '12-ferry': (level) => {
-    const [def1, def2] = level.platforms;
-    let c1 = null;
-    let c2 = null;
-    let phase = 'stage1';
+    const defs = level.platforms;
+    const crossers = [
+      makeCrosser(defs[0], { leftTargets: [192, 224], offsets: [4, 40] }),
+      makeCrosser(defs[1], { leftTargets: [544, 576], offsets: [4, 40] }),
+      makeCrosser(defs[2], { leftTargets: [992, 1024], offsets: [4, 40] }),
+    ];
+    let phase = 'ride0';
     const log = [];
     const script = (i, bodies, ctx) => {
       const platforms = ctx.hazards.platforms.map((p) => p.body);
-      if (!c1) {
-        c1 = makeCrosser(def1, { leftTargets: [160, 192], offsets: [4, 40] });
-        c2 = makeCrosser(def2, { leftTargets: [512, 544], offsets: [4, 40] });
-      }
       const [p1, p2] = bodies;
-      if (phase === 'stage1') {
-        const inputs = c1.input(bodies, platforms[0]);
-        if (c1.done) {
-          phase = 'middle';
-          log.push(`${i}:middle`);
+      if (phase === 'ride0') {
+        const inp = crossers[0].input(bodies, platforms[0]);
+        if (crossers[0].done) {
+          phase = 'walk1';
+          log.push(`${i}:toB`);
         }
-        return inputs;
+        return inp;
       }
-      if (phase === 'middle') {
-        const in1 = { moveX: toward(p1, 512, 2) };
-        const in2 = { moveX: toward(p2, 544, 2) };
-        if (
-          p1.onGround && p2.onGround &&
-          Math.abs(p1.x - 512) <= 4 && Math.abs(p2.x - 544) <= 4 &&
-          Math.abs(p1.vx) < 12 && Math.abs(p2.vx) < 12
-        ) {
-          phase = 'stage2';
-          log.push(`${i}:stage2`);
+      if (phase === 'walk1') {
+        const inp = [{ moveX: toward(p1, 544, 2) }, { moveX: toward(p2, 576, 2) }];
+        if (nearLock(p1, 544) && nearLock(p2, 576)) {
+          phase = 'ride1';
+          log.push(`${i}:rideB`);
         }
-        return [in1, in2];
+        return inp;
       }
-      if (phase === 'stage2') {
-        const inputs = c2.input(bodies, platforms[1]);
-        if (c2.done) {
+      if (phase === 'ride1') {
+        const inp = crossers[1].input(bodies, platforms[1]);
+        if (crossers[1].done) {
+          phase = 'walk2';
+          log.push(`${i}:toC`);
+        }
+        return inp;
+      }
+      if (phase === 'walk2') {
+        const inp = [{ moveX: toward(p1, 992, 2) }, { moveX: toward(p2, 1024, 2) }];
+        if (nearLock(p1, 992) && nearLock(p2, 1024)) {
+          phase = 'ride2';
+          log.push(`${i}:rideC`);
+        }
+        return inp;
+      }
+      if (phase === 'ride2') {
+        const inp = crossers[2].input(bodies, platforms[2]);
+        if (crossers[2].done) {
           phase = 'exit';
           log.push(`${i}:exit`);
         }
-        return inputs;
+        return inp;
       }
       return walkIntoExit(level, bodies);
     };
@@ -579,17 +577,233 @@ export const SOLVERS = {
     return script;
   },
 
-  // 13. Switchback: button split, then restack for the 4-tile wall.
+  // 8. Doors: three-button relay across two doors, then spikes to the exit.
+  '08-doors': (level) => {
+    const [b1, b2, b3] = level.buttons;
+    const { x, w } = level.exit.bounds;
+    const near = x;
+    const far = x + Math.max(TS, w - 2 * TS);
+    const spikes = [{ x: 32 * TS, width: 2 * TS }, { x: 38 * TS, width: TS }];
+    const runP2B1 = new Runner({ lead: 30 });
+    const runP1B2 = new Runner({ lead: 30 });
+    const runP2B3 = new Runner({ lead: 30 });
+    const runP1Exit = new Runner({ lead: 30 });
+    const runP2Exit = new Runner({ lead: 30 });
+    let phase = 'p2-b1';
+    const log = [];
+    const script = (i, bodies, ctx) => {
+      const [p1, p2] = bodies;
+      const set = (next) => {
+        phase = next;
+        log.push(`${i}:${next}`);
+      };
+      if (phase === 'p2-b1') {
+        const inp2 = runP2B1.input(p2, b1.x);
+        if (nearLock(p2, b1.x) && ctx.level.buttons[0].pressed) set('p1-b2');
+        return [{}, inp2];
+      }
+      if (phase === 'p1-b2') {
+        const inp1 = runP1B2.input(p1, b2.x, [{ x: p2.x, width: TS }]);
+        if (nearLock(p1, b2.x) && ctx.level.buttons[1].pressed) set('p2-b3');
+        return [inp1, {}];
+      }
+      if (phase === 'p2-b3') {
+        const inp2 = runP2B3.input(p2, b3.x, [{ x: p1.x, width: TS }]);
+        if (nearLock(p2, b3.x) && ctx.level.buttons[2].pressed) set('p1-exit');
+        return [{}, inp2];
+      }
+      if (phase === 'p1-exit') {
+        const inp1 = runP1Exit.input(p1, far, [{ x: p2.x, width: TS }, ...spikes]);
+        if (p1.x > p2.x + 40) set('p2-exit');
+        return [inp1, {}];
+      }
+      const inp1 = runP1Exit.input(p1, far, spikes);
+      const inp2 = runP2Exit.input(p2, near, spikes);
+      return [inp1, inp2];
+    };
+    script.log = log;
+    return script;
+  },
+
+  // 9. Gauntlet: spikes, platform, spikes, platform, spikes.
+  '09-gauntlet': (level) => {
+    const { x, w } = level.exit.bounds;
+    const near = x;
+    const far = x + Math.max(TS, w - 2 * TS);
+    const leftSpikes = [{ x: 6 * TS, width: TS }, { x: 12 * TS, width: 2 * TS }];
+    const midSpikes = [{ x: 25 * TS, width: 2 * TS }];
+    const rightSpikes = [{ x: 41 * TS, width: 2 * TS }];
+    const runL1 = new Runner({ lead: 30 });
+    const runL2 = new Runner({ lead: 30 });
+    const runM1 = new Runner({ lead: 30 });
+    const runM2 = new Runner({ lead: 30 });
+    const runR1 = new Runner({ lead: 30 });
+    const runR2 = new Runner({ lead: 30 });
+    const crossA = makeCrosser(level.platforms[0], { leftTargets: [15 * TS, 16 * TS], offsets: [4, 40] });
+    const crossB = makeCrosser(level.platforms[1], { leftTargets: [28 * TS, 29 * TS], offsets: [4, 40] });
+    let phase = 'pre';
+    const log = [];
+    const script = (i, bodies, ctx) => {
+      const platforms = ctx.hazards.platforms.map((p) => p.body);
+      const [p1, p2] = bodies;
+      const set = (next) => {
+        phase = next;
+        log.push(`${i}:${next}`);
+      };
+      if (phase === 'pre') {
+        const inp1 = runL1.input(p1, 15 * TS, leftSpikes);
+        const inp2 = runL2.input(p2, 16 * TS, leftSpikes);
+        if (nearLock(p1, 15 * TS) && nearLock(p2, 16 * TS)) set('platformA');
+        return [inp1, inp2];
+      }
+      if (phase === 'platformA') {
+        const inp = crossA.input(bodies, platforms[0]);
+        if (crossA.done) set('mid');
+        return inp;
+      }
+      if (phase === 'mid') {
+        const inp1 = runM1.input(p1, 28 * TS, midSpikes);
+        const inp2 = runM2.input(p2, 29 * TS, midSpikes);
+        if (nearLock(p1, 28 * TS) && nearLock(p2, 29 * TS)) set('platformB');
+        return [inp1, inp2];
+      }
+      if (phase === 'platformB') {
+        const inp = crossB.input(bodies, platforms[1]);
+        if (crossB.done) set('exit');
+        return inp;
+      }
+      return [runR1.input(p1, near, rightSpikes), runR2.input(p2, far, rightSpikes)];
+    };
+    script.log = log;
+    return script;
+  },
+
+  // 10. Split: spikes before and after the two-button door split.
+  '10-split': (level) => {
+    const [b1, b2] = level.buttons;
+    const { x, w } = level.exit.bounds;
+    const near = x;
+    const far = x + Math.max(TS, w - 2 * TS);
+    const leftSpikes = [{ x: 6 * TS, width: TS }, { x: 11 * TS, width: 2 * TS }];
+    const midSpikes = [{ x: 24 * TS, width: 2 * TS }];
+    const endSpikes = [{ x: 35 * TS, width: 2 * TS }];
+    const runP2B1 = new Runner({ lead: 30 });
+    const runP1B2 = new Runner({ lead: 30 });
+    const runP2Exit = new Runner({ lead: 30 });
+    const runP1Exit = new Runner({ lead: 30 });
+    let phase = 'p2-b1';
+    const log = [];
+    const script = (i, bodies, ctx) => {
+      const [p1, p2] = bodies;
+      const set = (next) => {
+        phase = next;
+        log.push(`${i}:${next}`);
+      };
+      if (phase === 'p2-b1') {
+        const inp2 = runP2B1.input(p2, b1.x, leftSpikes);
+        if (nearLock(p2, b1.x) && ctx.level.buttons[0].pressed) set('p1-b2');
+        return [{}, inp2];
+      }
+      if (phase === 'p1-b2') {
+        const obst = [...leftSpikes, { x: p2.x, width: TS }, ...midSpikes];
+        const inp1 = runP1B2.input(p1, b2.x, obst);
+        if (nearLock(p1, b2.x) && ctx.level.buttons[1].pressed) set('p2-exit');
+        return [inp1, {}];
+      }
+      if (phase === 'p2-exit') {
+        const obst = [...midSpikes, { x: p1.x, width: TS }, ...endSpikes];
+        const inp2 = runP2Exit.input(p2, far, obst);
+        if (p2.onGround && p2.x > p1.x + TS) set('both-exit');
+        return [{}, inp2];
+      }
+      const inp1 = runP1Exit.input(p1, near, endSpikes);
+      const inp2 = runP2Exit.input(p2, far, endSpikes);
+      return [inp1, inp2];
+    };
+    script.log = log;
+    return script;
+  },
+
+  // 11. Wobble: carry the top square up a six-step staircase.
+  '11-wobble': (level) =>
+    carryStepsSolver(level, [6 * TS, 11 * TS, 16 * TS, 21 * TS, 26 * TS, 31 * TS]),
+
+  // 12. Ferry: four moving platforms, a low tunnel and island spikes.
+  '12-ferry': (level) => {
+    const defs = level.platforms;
+    const crossers = [
+      makeCrosser(defs[0], { leftTargets: [128, 160], offsets: [4, 40] }),
+      makeCrosser(defs[1], { leftTargets: [480, 512], offsets: [4, 40] }),
+      makeCrosser(defs[2], { leftTargets: [864, 896], offsets: [4, 40] }),
+      makeCrosser(defs[3], { leftTargets: [1216, 1248], offsets: [4, 40] }),
+    ];
+    const islandRun1 = new Runner({ lead: 52 });
+    const islandRun2 = new Runner({ lead: 20 });
+    const islandSpike = [{ x: 35 * TS, width: TS }];
+    let phase = 'ride0';
+    const log = [];
+    const script = (i, bodies, ctx) => {
+      const platforms = ctx.hazards.platforms.map((p) => p.body);
+      const [p1, p2] = bodies;
+      const set = (next) => {
+        phase = next;
+        log.push(`${i}:${next}`);
+      };
+      if (phase === 'ride0') {
+        const inp = crossers[0].input(bodies, platforms[0]);
+        if (crossers[0].done) set('walk1');
+        return inp;
+      }
+      if (phase === 'walk1') {
+        const inp = [{ moveX: toward(p1, 480, 2) }, { moveX: toward(p2, 512, 2) }];
+        if (nearLock(p1, 480) && nearLock(p2, 512)) set('ride1');
+        return inp;
+      }
+      if (phase === 'ride1') {
+        const inp = crossers[1].input(bodies, platforms[1]);
+        if (crossers[1].done) set('walk2');
+        return inp;
+      }
+      if (phase === 'walk2') {
+        const inp = [{ moveX: toward(p1, 864, 2) }, { moveX: toward(p2, 896, 2) }];
+        if (nearLock(p1, 864) && nearLock(p2, 896)) set('ride2');
+        return inp;
+      }
+      if (phase === 'ride2') {
+        const inp = crossers[2].input(bodies, platforms[2]);
+        if (crossers[2].done) set('walk3');
+        return inp;
+      }
+      if (phase === 'walk3') {
+        const inp1 = islandRun1.input(p1, 1216, islandSpike);
+        const inp2 = islandRun2.input(p2, 1248, islandSpike);
+        if (nearLock(p1, 1216) && nearLock(p2, 1248)) set('ride3');
+        return [inp1, inp2];
+      }
+      if (phase === 'ride3') {
+        const inp = crossers[3].input(bodies, platforms[3]);
+        if (crossers[3].done) set('exit');
+        return inp;
+      }
+      return walkIntoExit(level, bodies);
+    };
+    script.log = log;
+    return script;
+  },
+
+  // 13. Switchback: spikes, button split, then restack for the 4-tile wall.
   '13-switchback': (level) => {
     const [b1, b2] = level.buttons;
-    const run1 = new Runner();
-    const run2 = new Runner();
-    let phase = 'p2-to-button1';
+    const leftSpikes = [{ x: 6 * TS, width: TS }, { x: 12 * TS, width: 2 * TS }];
+    const runP2B1 = new Runner({ lead: 30 });
+    const runP1B2 = new Runner({ lead: 30 });
+    const runP2Wall = new Runner({ lead: 30 });
+    let phase = 'p2-b1';
     const log = [];
     const inner = makeBoostPull(level, {
-      wallX: 20 * TS,
-      ledgeY: 10 * TS,
-      bottomStart: 19 * TS,
+      wallX: 29 * TS,
+      ledgeY: 16 * TS,
+      bottomStart: 28 * TS,
       bottomJump: () => ({ jump: true, moveX: 1 }),
       top: 0,
       bottom: 1,
@@ -600,25 +814,19 @@ export const SOLVERS = {
         phase = next;
         log.push(`${i}:${next}`);
       };
-      if (phase === 'p2-to-button1') {
-        const inp2 = run2.input(p2, b1.x);
-        if (p2.onGround && Math.abs(p2.x - b1.x) < 4 && Math.abs(p2.vx) < 8 && ctx.level.buttons[0].pressed) {
-          set('p1-to-button2');
-        }
+      if (phase === 'p2-b1') {
+        const inp2 = runP2B1.input(p2, b1.x, leftSpikes);
+        if (nearLock(p2, b1.x) && ctx.level.buttons[0].pressed) set('p1-b2');
         return [{}, inp2];
       }
-      if (phase === 'p1-to-button2') {
-        const inp1 = run1.input(p1, b2.x, [{ x: p2.x, width: TS }]);
-        if (p1.onGround && Math.abs(p1.x - b2.x) < 4 && Math.abs(p1.vx) < 8 && ctx.level.buttons[1].pressed) {
-          set('p2-to-wall');
-        }
+      if (phase === 'p1-b2') {
+        const inp1 = runP1B2.input(p1, b2.x, [...leftSpikes, { x: p2.x, width: TS }]);
+        if (nearLock(p1, b2.x) && ctx.level.buttons[1].pressed) set('p2-wall');
         return [inp1, {}];
       }
-      if (phase === 'p2-to-wall') {
-        const inp2 = run2.input(p2, 19 * TS, [{ x: p1.x, width: TS }]);
-        if (p2.onGround && p2.x >= 19 * TS - 3 && Math.abs(p2.vx) < 8) {
-          set('stack');
-        }
+      if (phase === 'p2-wall') {
+        const inp2 = runP2Wall.input(p2, 28 * TS, [{ x: p1.x, width: TS }]);
+        if (p2.onGround && p2.x >= 28 * TS - 3 && Math.abs(p2.vx) < 8) set('stack');
         return [{}, inp2];
       }
       const before = inner.log.length;
@@ -630,92 +838,75 @@ export const SOLVERS = {
     return script;
   },
 
-  // 14. Tower: wait at the edge, ride the vertical platform up, step onto the ledge.
+  // 14. Tower: spikes, vertical platform, mid spikes, second vertical platform.
   '14-tower': (level) => {
-    const def = level.platforms[0];
-    const { x, w } = level.exit.bounds;
-    const near = x;
-    const far = x + Math.max(TS, w - 2 * TS);
-    let phase = 'edge';
-    let jump1 = 0;
-    let jump2 = 0;
+    const v1 = makeVerticalCrosser(level.platforms[0], { leftTargets: [16 * TS - 8, 17 * TS - 8] });
+    const v2 = makeVerticalCrosser(level.platforms[1], { leftTargets: [30 * TS - 8, 31 * TS - 8] });
+    const preSpikes = [{ x: 6 * TS, width: TS }, { x: 11 * TS, width: 2 * TS }];
+    const midSpikes = [{ x: 26 * TS, width: 2 * TS }];
+    const runPre1 = new Runner({ lead: 30 });
+    const runPre2 = new Runner({ lead: 30 });
+    const runMid1 = new Runner({ lead: 30 });
+    const runMid2 = new Runner({ lead: 30 });
+    let phase = 'pre';
     const log = [];
     const script = (i, bodies, ctx) => {
-      const platform = ctx.hazards.platforms[0].body;
+      const platforms = ctx.hazards.platforms.map((p) => p.body);
       const [p1, p2] = bodies;
-      if (phase === 'edge') {
-        const at1 = Math.abs(p1.x - 312) <= 3 && Math.abs(p1.vx) < 12;
-        const at2 = Math.abs(p2.x - 344) <= 3 && Math.abs(p2.vx) < 12;
-        if (at1 && at2 && p1.onGround && p2.onGround && platform.y >= def.fromY - 2) {
-          phase = 'board';
-          log.push(`${i}:board`);
-        }
-        return [{ moveX: toward(p1, 312, 2) }, { moveX: toward(p2, 344, 2) }];
+      const set = (next) => {
+        phase = next;
+        log.push(`${i}:${next}`);
+      };
+      if (phase === 'pre') {
+        const t1 = 16 * TS - 8;
+        const t2 = 17 * TS - 8;
+        const inp1 = runPre1.input(p1, t1, preSpikes);
+        const inp2 = runPre2.input(p2, t2, preSpikes);
+        if (nearLock(p1, t1) && nearLock(p2, t2)) set('platform1');
+        return [inp1, inp2];
       }
-      if (phase === 'board') {
-        const t1 = platform.x;
-        const t2 = platform.x + TS;
-        const on1 = p1.groundBody === platform;
-        const on2 = p2.groundBody === platform;
-        if (on1 && on2 && Math.abs(p1.x - t1) <= 4 && Math.abs(p2.x - t2) <= 4) {
-          phase = 'ride';
-          log.push(`${i}:ride`);
-        }
-        let j1 = false;
-        if (on1) jump1 = 0;
-        else if (jump1 > 0) {
-          jump1 -= 1;
-          j1 = true;
-        } else if (p1.onGround) {
-          jump1 = 9;
-          j1 = true;
-        }
-        let j2 = false;
-        if (on2) jump2 = 0;
-        else if (jump2 > 0) {
-          jump2 -= 1;
-          j2 = true;
-        } else if (p2.onGround) {
-          jump2 = 9;
-          j2 = true;
-        }
-        return [
-          { moveX: toward(p1, t1, 1), jump: j1 },
-          { moveX: toward(p2, t2, 1), jump: j2 },
-        ];
+      if (phase === 'platform1') {
+        const inp = v1.input(bodies, platforms[0]);
+        if (v1.done) set('mid');
+        return inp;
       }
-      if (phase === 'ride') {
-        if (platform.y <= def.toY + 4) {
-          phase = 'exit';
-          log.push(`${i}:exit`);
-        }
-        return [{}, {}];
+      if (phase === 'mid') {
+        const t1 = 30 * TS - 8;
+        const t2 = 31 * TS - 8;
+        const inp1 = runMid1.input(p1, t1, midSpikes);
+        const inp2 = runMid2.input(p2, t2, midSpikes);
+        if (nearLock(p1, t1) && nearLock(p2, t2)) set('platform2');
+        return [inp1, inp2];
       }
-      const ahead1 = p1.x > p2.x;
-      return [
-        { moveX: toward(p1, ahead1 ? far : near, 2) },
-        { moveX: toward(p2, ahead1 ? near : far, 2) },
-      ];
+      if (phase === 'platform2') {
+        const inp = v2.input(bodies, platforms[1]);
+        if (v2.done) set('exit');
+        return inp;
+      }
+      return walkIntoExit(level, bodies);
     };
     script.log = log;
     return script;
   },
 
-  // 15. Finale: double spike, platform, button/door split, then boost + pull up.
+  // 15. Finale: spikes, platform, door split, then wall boost + pull-up.
   '15-finale': (level) => {
     const [b1, b2] = level.buttons;
-    const spikes = [{ x: 7 * TS, width: 2 * TS }];
+    const leftSpikes = [
+      { x: 6 * TS, width: TS },
+      { x: 11 * TS, width: 2 * TS },
+    ];
     const run1 = new Runner({ lead: 30 });
     const run2 = new Runner({ lead: 30 });
-    const runP1 = new Runner();
-    const runP2 = new Runner();
+    const runP1 = new Runner({ lead: 30 });
+    const runP2 = new Runner({ lead: 30 });
     let crosser = null;
-    let phase = 'spike-to-edge';
+    let phase = 'to-platform';
     const log = [];
     const inner = makeBoostPull(level, {
-      wallX: 32 * TS,
-      ledgeY: 10 * TS,
-      bottomStart: 31 * TS,
+      wallX: 44 * TS,
+      ledgeY: 19 * TS,
+      bottomStart: 43 * TS,
       bottomJump: () => ({ jump: true, moveX: 1 }),
       top: 0,
       bottom: 1,
@@ -726,50 +917,34 @@ export const SOLVERS = {
         phase = next;
         log.push(`${i}:${next}`);
       };
-      const platform = ctx.hazards.platforms[0].body;
-      if (!crosser) crosser = makeCrosser(level.platforms[0], { leftTargets: [320, 352], offsets: [4, 40] });
-      if (phase === 'spike-to-edge') {
-        const inp2 = run2.input(p2, 352, spikes);
-        const inp1 = run1.input(p1, 320, spikes);
-        if (
-          p1.onGround && p2.onGround &&
-          Math.abs(p1.x - 320) <= 5 && Math.abs(p2.x - 352) <= 5
-        ) {
-          set('platform');
-        }
+      if (!crosser) {
+        crosser = makeCrosser(level.platforms[0], { leftTargets: [18 * TS, 19 * TS], offsets: [4, 40] });
+      }
+      if (phase === 'to-platform') {
+        const inp1 = run1.input(p1, 18 * TS, leftSpikes);
+        const inp2 = run2.input(p2, 19 * TS, leftSpikes);
+        if (nearLock(p1, 18 * TS) && nearLock(p2, 19 * TS)) set('platform');
         return [inp1, inp2];
       }
       if (phase === 'platform') {
-        const inputs = crosser.input(bodies, platform);
+        const inp = crosser.input(bodies, ctx.hazards.platforms[0].body);
         if (crosser.done) set('after-platform');
-        return inputs;
+        return inp;
       }
       if (phase === 'after-platform') {
         const inp2 = { moveX: toward(p2, b1.x, 2) };
-        const inp1 = { moveX: toward(p1, 21 * TS, 2) };
-        if (
-          p2.onGround && Math.abs(p2.x - b1.x) < 4 && Math.abs(p2.vx) < 8 &&
-          ctx.level.buttons[0].pressed
-        ) {
-          set('p1-to-button2');
-        }
+        const inp1 = { moveX: toward(p1, 27 * TS, 2) };
+        if (nearLock(p2, b1.x) && ctx.level.buttons[0].pressed) set('p1-to-b2');
         return [inp1, inp2];
       }
-      if (phase === 'p1-to-button2') {
+      if (phase === 'p1-to-b2') {
         const inp1 = runP1.input(p1, b2.x, [{ x: p2.x, width: TS }]);
-        if (
-          p1.onGround && Math.abs(p1.x - b2.x) < 4 && Math.abs(p1.vx) < 8 &&
-          ctx.level.buttons[1].pressed
-        ) {
-          set('p2-to-wall');
-        }
+        if (nearLock(p1, b2.x) && ctx.level.buttons[1].pressed) set('p2-to-wall');
         return [inp1, {}];
       }
       if (phase === 'p2-to-wall') {
-        const inp2 = runP2.input(p2, 31 * TS, [{ x: p1.x, width: TS }]);
-        if (p2.onGround && p2.x >= 31 * TS - 3 && Math.abs(p2.vx) < 8) {
-          set('stack');
-        }
+        const inp2 = runP2.input(p2, 43 * TS, [{ x: p1.x, width: TS }]);
+        if (p2.onGround && p2.x >= 43 * TS - 3 && Math.abs(p2.vx) < 8) set('stack');
         return [{}, inp2];
       }
       const before = inner.log.length;

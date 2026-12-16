@@ -179,16 +179,18 @@ A gap of exactly one tile in height lets one square through but scrapes a top sq
 | 3 | `03-carry.json` | Carry | Start stacked and carry the partner up a 1-tile step. |
 | 4 | `04-dismount.json` | Dismount | Start stacked; drop off to pass through a 1-tile-high tunnel. |
 | 5 | `05-swap.json` | Swap | Drop off at a tunnel, then restack with the other square on top for a wall. |
-| 6 | `06-spikes.json` | Spikes | Jump three floor spikes; checkpoints save progress. |
-| 7 | `07-platform.json` | Platform | Wait for and ride a moving platform across a pit. |
-| 8 | `08-doors.json` | Doors | Split up: press each of two buttons in turn to hold a 5-tile door open. |
-| 9 | `09-gauntlet.json` | Gauntlet | Spike, moving platform over a pit, then a double spike. |
-| 10 | `10-split.json` | Split | A spike before the two-button door split. |
-| 11 | `11-wobble.json` | Wobble | Carry the stack up three steps with wobble on. |
-| 12 | `12-ferry.json` | Ferry | Cross two moving platforms with a low tunnel between. |
-| 13 | `13-switchback.json` | Switchback | Button/door split, then restack to boost and pull up a 4-tile wall. |
-| 14 | `14-tower.json` | Tower | Ride a vertical moving platform up to a high ledge. |
-| 15 | `15-finale.json` | Finale | Spikes, moving platform, button/door split, then boost and pull up. |
+| 6 | `06-spikes.json` | Spikes | 48 × 18: long gauntlet of seven single/double spike groups and five checkpoints. |
+| 7 | `07-platform.json` | Platform | 46 × 20: three moving platforms over three pits with two checkpoint islands. |
+| 8 | `08-doors.json` | Doors | 46 × 22: three-button relay across two 5-tile doors, then spikes to the exit. |
+| 9 | `09-gauntlet.json` | Gauntlet | 48 × 22: spikes, two moving-platform pits, island spikes and final double spikes. |
+| 10 | `10-split.json` | Split | 50 × 22: multiple spike groups before and after a two-button door split. |
+| 11 | `11-wobble.json` | Wobble | 44 × 24: carrying the stack up a six-step staircase with checkpoints. |
+| 12 | `12-ferry.json` | Ferry | 50 × 20: four moving platforms, a low tunnel and island spikes. |
+| 13 | `13-switchback.json` | Switchback | 48 × 22: spikes, button/door split, then restack to boost and pull up a 4-tile wall. |
+| 14 | `14-tower.json` | Tower | 46 × 25: spikes, a vertical platform, mid-ledge spikes, second vertical platform to the exit. |
+| 15 | `15-finale.json` | Finale | 50 × 25: spikes, platform pit, button/door split, then wall boost and pull-up. |
+
+Levels 1–5 are the 30 × 16 tutorial levels. Levels 6–15 are larger and multi-stage, so the scripted-solution tests run them with a larger step budget.
 
 All 15 level files are in `LEVEL_ORDER`; progress is saved by `ProgressStore` (`src/levels/ProgressStore.js`) in local storage as JSON, and the run resumes at the first uncompleted level.
 

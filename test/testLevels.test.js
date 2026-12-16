@@ -9,7 +9,7 @@ import { readLevelFile, loadLevelFile } from './levelFiles.js';
 function solve(name) {
   const level = loadLevelFile(name);
   const script = SOLVERS[name](level);
-  const result = runLevel(name, script, 900);
+  const result = runLevel(name, script, 3600);
   return { level, ...result, script };
 }
 
@@ -94,7 +94,7 @@ test('08 Doors: the pair splits across the door, each holding a button in turn',
   const { level, history, script, events } = solve('08-doors');
   assert.deepEqual(events, []);
   assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
-  assert.ok(script.log.some((p) => p.endsWith(':p1-to-button2')));
+  assert.ok(script.log.some((p) => p.endsWith(':p1-b2')));
 });
 
 test('09 Gauntlet: spikes and a platform are crossed without dying', () => {
@@ -108,10 +108,10 @@ test('10 Split: spikes and the button/door split are solved together', () => {
   const { level, history, script, events } = solve('10-split');
   assert.deepEqual(events, []);
   assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
-  assert.ok(script.log.some((p) => p.endsWith(':p2-to-exit')));
+  assert.ok(script.log.some((p) => p.endsWith(':p2-exit')));
 });
 
-test('11 Wobble: carrying up three steps keeps the stack together', () => {
+test('11 Wobble: carrying up the six-step staircase keeps the stack together', () => {
   const { level, history, events } = solve('11-wobble');
   assert.deepEqual(events, []);
   assert.ok(history.at(-1).every((sq) => inExit(level, sq)));
@@ -122,7 +122,7 @@ test('12 Ferry: two moving platforms and the tunnel are crossed', () => {
   const { level, history, script, events } = solve('12-ferry');
   assert.deepEqual(events, []);
   assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
-  assert.ok(script.log.some((p) => p.endsWith(':stage2')));
+  assert.ok(script.log.some((p) => p.endsWith(':ride2')));
 });
 
 test('13 Switchback: button split then restack for a wall', () => {
