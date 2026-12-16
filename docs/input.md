@@ -9,7 +9,7 @@ Devices and controls for US-7.2 (input), the lobby for US-3.1 (join the game), a
 | Move | A / D | ← / → | Left stick or d-pad |
 | Jump | W | ↑ | A (Cross) |
 | Down (drop off with jump) | S | ↓ | D-pad down or stick down |
-| Restart (in the lobby: leave) | R | Backspace | Back / Select |
+| Restart: hold 0.5 s (in the lobby: press to leave) | R | Backspace | Back / Select |
 | Pause | Esc | Enter | Start |
 
 Keys are bound by physical position (`KeyboardEvent.code`), so the halves stay in the same place on AZERTY and other layouts. The two halves share no keys. The names shown in the game come from `buttonNames` in `src/input/bindings.js`.

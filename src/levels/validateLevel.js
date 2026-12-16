@@ -112,6 +112,14 @@ export function validateLevel(data) {
     }
   }
 
+  // A square respawning at a checkpoint must land on it, not fall again.
+  const floating = positions(TILES.CHECKPOINT).filter((p) => map[p.row + 1]?.[p.col] !== TILES.SOLID);
+  if (floating.length > 0) {
+    problems.push(
+      `checkpoints ("${TILES.CHECKPOINT}") must stand on a solid tile ("${TILES.SOLID}"), so a respawned square lands there; not at ${at(floating)}`,
+    );
+  }
+
   return problems;
 }
 

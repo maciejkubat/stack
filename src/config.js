@@ -73,6 +73,16 @@ export const LEVEL_FLOW = {
   allDoneDelay: 4, // s
 };
 
+// Restart and respawn (US-4.4).
+export const RESTART = {
+  // Hold restart this long to reset the level, so a stray tap can't wipe out
+  // the pair's progress. Well under the 1 s the story allows.
+  holdTime: 0.5, // s
+  // A square whose top is this far below the bottom of the map has fallen
+  // out of the level: it respawns at its last checkpoint, or the level resets.
+  fallMargin: 32, // px
+};
+
 // Lobby (US-3.1): once both players have joined, the game starts after this
 // countdown; either player can still leave to cancel it.
 export const LOBBY = {

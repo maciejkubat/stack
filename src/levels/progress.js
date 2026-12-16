@@ -7,7 +7,7 @@
  * one idea, easiest first. The sandbox is a playground (?level=sandbox), not
  * part of the run.
  */
-export const LEVEL_ORDER = Object.freeze(['ceiling', 'wall', 'gap']);
+export const LEVEL_ORDER = Object.freeze(['pits','ceiling', 'wall', 'gap']);
 
 /** The level after `name` in LEVEL_ORDER, or null after the last (or for one not in it). */
 export function nextLevel(name) {

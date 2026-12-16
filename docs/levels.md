@@ -32,7 +32,7 @@ Levels for US-7.3 (level format and editor workflow). Each level is one JSON fil
 | `1` | Player 1 spawn | Exactly one. Player 1's square starts here, top-left corner on the tile. The tile itself is empty. |
 | `2` | Player 2 spawn | Exactly one, as above |
 | `E` | Exit | At least two tiles, all connected (side by side or one above the other), so both squares fit. The level is won when both squares are inside the exit (US-4.1). The tiles are empty. |
-| `C` | Checkpoint | Any number. Where a fallen square respawns (US-4.4). The tiles are empty. |
+| `C` | Checkpoint | Any number. Where a fallen square respawns (US-4.4). Each must stand on a solid tile, so a respawned square lands there. The tiles are empty. |
 
 Any other character is an error. That keeps a typo from silently becoming empty space, and keeps characters free for future tiles such as hazards (US-4.5).
 
@@ -42,11 +42,50 @@ Outside the map, the columns to the left and right count as solid walls, and the
 
 1. Create `levels/<name>.json`, for example by copying `levels/sandbox.json`. The file name (without `.json`) is the level's id.
 2. Draw the map with the legend above.
-3. Run the game (`npm run dev`) and open `http://localhost:5173/?play&level=<name>`. `?play` skips the lobby with both players on the keyboard. Add `&debug` to see tile outlines, the exit (magenta) and checkpoints (green); the game doesn't draw those yet (US-4.1, US-4.4).
+3. Run the game (`npm run dev`) and open `http://localhost:5173/?play&level=<name>`. `?play` skips the lobby with both players on the keyboard. Add `&debug` to see tile outlines, the exit zone (magenta) and checkpoints (green).
 4. Save the file to reload the game with your changes.
 5. Run `npm run levels` to check every level, and `npm test` before committing. A test fails if any file in `levels/` is invalid.
 
-New files in `levels/` are picked up automatically (`src/levels/index.js` bundles them all). Without `?level`, the game plays `sandbox`.
+New files in `levels/` are picked up automatically (`src/levels/index.js` bundles them all). To make a level part of the run, add its name to `LEVEL_ORDER` (see [Level order](#level-order-and-completing-a-level)). Without `?level`, the game plays the first level in the run.
+
+## Level order and completing a level
+
+The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: Low Ceiling (`ceiling`), The Wall (`wall`), then The Gap (`gap`), easiest first. The sandbox is a playground (`?level=sandbox`), not part of the run.
+
+- **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
+- **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows a banner, "<level>: complete!" with the next level's name, and 1.5 s later the next level starts (`LEVEL_FLOW.completeDelay` in `src/config.js`).
+- **The end of the run:** after the last level the banner says "All levels complete!", and 4 s later the run starts over from the first level (`LEVEL_FLOW.allDoneDelay`). A level opened with `?level=` that isn't in the run is followed by the first level.
+
+Saving progress is T-4.3.5, and the full level-complete screen is US-6.3.
+
+## Restart, falling out and checkpoints (US-4.4)
+
+The code is in `src/gameplay/restart.js` and `src/gameplay/respawn.js`, and the settings in `RESTART` in `src/config.js`.
+
+- **Restart:** either player holds their restart button (R, Backspace, or Back) for 0.5 s (`RESTART.holdTime`) and the level resets: both squares back at their spawns, checkpoints forgotten. A tap does nothing, so a stray press can't wipe out the pair's progress. After a restart the button must be let go before it counts again, so holding on doesn't restart over and over. If both hold, it restarts once.
+- **Checkpoints are per square:** a square standing at a flag (on the ground, touching its tile) makes it *its* checkpoint, the last one it stood at. Jumping past a flag doesn't count. Per square, so a square can't skip a challenge by respawning at a flag only its partner has reached: in a level like The Gap, the first across would otherwise bring the other over for free.
+- **Falling out:** a square whose top is 32 px below the bottom of the map (`RESTART.fallMargin`) has fallen out. It respawns at its checkpoint, standing still. If it hasn't reached one yet, the level resets for both, which is always a safe place to start again from.
+- **Where it respawns:** on the flag's tile. If the partner is standing there, on top of the partner; if that is blocked too, beside the flag, else the first free spot above it.
+
+Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. The test level **Pits** (`?play&level=pits`, not in the run) has a checkpoint between two pits, for trying it out.
+
+### Checks
+
+`test/restart.test.js` covers the hold: the exact step it fires on, either player, a tap or early release doing nothing, no repeat while held on, and one restart when both hold. `test/respawn.test.js` runs the real physics: a square falling after standing at a flag respawns there standing still, one that never reached a flag resets the level (also in The Gap), only standing at a flag counts, the last flag wins, each square has its own, respawning on top of or beside a partner, both falling at once, and links with the partner (drop-off, pull-up, pass-through) undone. It also checks that the Pits level is fair: a square can run and jump both pits alone.
+
+Browser checks, with real key presses:
+
+- **Restart:** holding R for 0.25 s showed the bar half full and moved nothing, and letting go did nothing. Holding again reset the level 485 ms after the key went down. Still holding R afterwards, player 2 walked away and the level didn't reset again.
+- **Respawn (Pits):** player 2 walked past the flag, which raised a pennant in player 2's color, fell out of the second pit at x 634, and came back standing on the flag at (416, 448).
+- **Reset on a fall:** player 1, with no checkpoint, walked into the first pit. The level reset: both squares back at their spawns and the flag lowered again.
+
+## What the game draws
+
+All in flat rectangles in the palette's exit color (`src/render/MarkersView.js`), behind the squares:
+
+- **Exit:** a door, posts and lintel framing the exit tiles, with the door leaf standing open against the right post. Above it, `exit 0/2` counts the squares in (T-4.1.3).
+- **Checkpoint:** a flag on each checkpoint tile. Its pennant is lowered, in the exit color, until a square reaches it. Then a pennant in that square's color is raised to the top: one per square whose checkpoint it is.
+- **Restart:** while a player holds restart, a bar above their square fills in their color.
 
 ## Loading
 
@@ -69,6 +108,7 @@ The game always loads through `parseLevel` (`src/levels/validateLevel.js`), whic
 - every map character is in the legend (the first ten unknown ones are listed, the rest counted)
 - there is exactly one `1` and exactly one `2`
 - the exit has at least 2 tiles, all connected side by side or one above the other (diagonal doesn't count)
+- every checkpoint stands on a solid tile
 
 Where the problems show up:
 
@@ -113,7 +153,7 @@ A gap of exactly one tile in height lets one square through but scrapes a top sq
 
 ## Test levels (US-4.2)
 
-Three levels, each built around one idea. `test/testLevels.test.js` checks in the real physics that each can be solved by the pair, and that it needs the intended move. The scripted solutions are in `test/levelSolvers.js`. A square counts as in the exit when its center is inside the exit zone; US-4.1 makes that the formal rule.
+Three levels, each built around one idea. `test/testLevels.test.js` checks in the real physics that each can be solved by the pair, and that it needs the intended move. The scripted solutions are in `test/levelSolvers.js`. `test/progress.test.js` checks that each solution completes its level by the US-4.1 rule, and not before both squares are in.
 
 | Level | File | The obstacle | Solution | What the tests prove |
 |---|---|---|---|---|
@@ -123,4 +163,6 @@ Three levels, each built around one idea. `test/testLevels.test.js` checks in th
 
 Browser check: each solution's inputs were recorded from the Node simulation and replayed as key presses in the running game (`?play&level=<name>`). All three ended with both squares in the exit, at exactly the same positions as in Node, down to the last decimal.
 
-Play them with `?play&level=wall`, `?play&level=gap` and `?play&level=ceiling`. Choosing levels in the game is US-4.6, and their order is US-4.3.
+Run check: replaying all three solutions in a row from `?play`, each level completed, showed its banner and loaded the next (ceiling, wall, gap), and after the all-done banner the run started over at ceiling, with the counter back at `exit 0/2` each time.
+
+Play one directly with `?play&level=wall`, `?play&level=gap` or `?play&level=ceiling`. Choosing levels in the game is US-4.6.

@@ -9,6 +9,7 @@ Horizontal movement for US-1.1 (move my square), jumping for US-1.2 (jump), stan
 | Move | A / D | ← / → | Left stick or d-pad |
 | Jump | W | ↑ | A (Cross) |
 | Drop off your partner | S + W | ↓ + ↑ | Down + A |
+| Pull your partner up (hold, at a wall top) | S | ↓ | Down |
 
 The analog stick sets a proportional speed: half tilt walks at half speed. The d-pad and keys always move at full speed. Holding jump longer jumps higher.
 
@@ -228,21 +229,33 @@ Added while authoring the test levels: with only the boost, a wall or gap that n
 
 ### Rules
 
-- **Who:** a square standing on solid ground (not on its partner) near the top edge of a wall, holding **down**, reaches down. Its partner, in the air and within 8 px of the wall face just below, is pulled up.
+- **Who:** a square standing on solid ground (not on its partner) near the top edge of a wall, holding **down**, reaches down. Its partner, in the air against the wall face just below, is pulled up.
+- **Where the helper may stand:** anywhere from hanging over the edge to 2 squares back from it: its near side at most 64 px from the wall face (`PULL_UP.helperRange`). The edge is searched for from the helper's trailing side, so a helper hanging far over the edge still finds it.
+- **Where the climber may be:** at most 16 px from the wall face (`PULL_UP.maxGap`), with a solid tile beside its feet. Jumping straight up or walking into the wall both work.
 - **Reach:** the climber's top must be within 24 px below the ledge top (`PULL_UP.reach` in `src/config.js`). A climber's jump gets its top 16 px above a 3-tile wall's top, 16 px below a 4-tile wall's top (in reach) and 48 px below a 5-tile wall's top (out of reach). So the partner can be pulled up exactly the walls the top player can get over with a boost.
-- **Where:** the climber lands on the edge tile of the ledge. That spot must be free, and the helper may stand at most one square back from it.
-- **The lift:** up the wall face, then over onto the ledge, at 320 px/s (17 steps for a 4-tile wall). The path is checked to be free before it starts. The climber's input is ignored and its gravity is off during the lift, and the lift stops safely if something gets in the way. It moves the climber by setting its velocity, so the physics still moves it and drawing stays smooth.
+- **Landing:** the climber lands on the edge tile of the ledge. If the helper is standing on that spot, it steps back to make room during the lift (the space it steps into must be free). A helper hanging over the edge is right above the climber: the climber holds still until the helper has stepped out of the way.
+- **The lift:** up the wall face, then over onto the ledge, at 320 px/s (17 steps for a 4-tile wall). The path is checked to be free before it starts. The climber's input is ignored and its gravity is off during the lift, and the lift stops safely if something gets in the way. It moves the climber (and a helper stepping back) by setting velocity, so the physics still moves them and drawing stays smooth.
 - **Order:** pull-ups are decided for both players before anyone moves (`updatePlayers` in `src/gameplay/players.js`).
+
+### The rope
+
+So players can see the move, a square holding down near a wall top lets down a rope (`src/render/RopeView.js`), in its own color: from the square over the edge and down the wall face, ending in a knot exactly at the reach. A partner who jumps against the wall and touches the knot gets pulled up. During the lift the rope runs from the helper's hand to the climber. It is drawn with horizontal and vertical rectangles only, at whole pixels, between the exit markers and the squares (`DEPTH.ropes`).
 
 ### Checks
 
-`test/pullUp.test.js` covers, with both orders of adding the squares: pulled up a 4-tile and a 3-tile wall, the helper not moving, nothing overlapping. It also covers no pull-up on a 5-tile wall, without down held, with the helper too far back or on the landing spot, with the climber away from the wall, or with the way up blocked. The lift never enters terrain and ignores the climber holding away. The full co-op move works: boost the top player over a 4-tile wall, then they pull the other up.
+`test/pullUp.test.js` covers, with both orders of adding the squares: pulled up a 4-tile and a 3-tile wall, nothing overlapping. It also covers no pull-up on a 5-tile wall, without down held, with the helper 3 squares back, with the climber away from the wall, or with the way up blocked. The lift never enters terrain and ignores the climber holding away. The full co-op move works: boost the top player over a 4-tile wall, then they pull the other up.
 
-Browser check, with presses injected on exact steps: player 2 on top of a 4-tile wall held ↓, player 1 jumped with W, and was lifted onto the ledge beside player 2 in 17 steps.
+Five human-like cases, all of which failed before the rules were loosened: the helper right at the edge, hanging over it, hanging far over it, the climber walking into the wall as it jumps, and the climber 12 px from the wall. In each the climber ends up on the edge tile and the helper has made room.
+
+Browser checks, with real key presses: player 2 standing right at the edge of The Wall held ↓ (the rope appeared), player 1 jumped against the wall with W, player 2 stepped back from x 452 to 480 and player 1 was lifted onto the ledge at (448, 320). Screenshots confirmed the hanging rope and the lift rope.
+
+### History
+
+The first version demanded the helper stand exactly one square back from the edge and the climber within 8 px of the wall. In play nobody stood there: people walk right up to the edge, or over it, and the pull-up silently did nothing. It now accepts where people actually stand, and the rope shows when it will work.
 
 ### Known limitations
 
-- **No visual cue yet** for reaching down, beyond `pulled up` in the debug overlay. Feedback is US-5.2.
+- **One wall face at a time:** the helper reaches down on whichever side its partner is on. There is no pulling up through a hole in a floor.
 
 ## Tuning
 

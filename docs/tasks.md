@@ -93,15 +93,19 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [x] T-4.2.3 Author a test level with a low ceiling.
 
 ### US-4.1 Reach the exit together
-- [ ] T-4.1.1 Implement the exit zone trigger.
-- [ ] T-4.1.2 Track which squares are inside, and win when both are.
-- [ ] T-4.1.3 Render progress ("1 of 2") on the exit.
+- [x] T-4.1.1 Implement the exit zone trigger.
+- [x] T-4.1.2 Track which squares are inside, and win when both are.
+- [x] T-4.1.3 Render progress ("1 of 2") on the exit.
+
+Notes: done together with drawing the exit as a door and checkpoints as flags. Winning shows a banner and moves on to the next level in `LEVEL_ORDER` (the start of T-4.3.1); after the last level the run starts over.
 
 ### US-4.4 Restart and checkpoints
-- [ ] T-4.4.1 Instant level reset on restart.
-- [ ] T-4.4.2 Hold-to-restart with a progress indicator.
-- [ ] T-4.4.3 Kill zone for falling below the level, with respawn.
-- [ ] T-4.4.4 Checkpoint tiles that save the respawn point.
+- [x] T-4.4.1 Instant level reset on restart.
+- [x] T-4.4.2 Hold-to-restart with a progress indicator.
+- [x] T-4.4.3 Kill zone for falling below the level, with respawn.
+- [x] T-4.4.4 Checkpoint tiles that save the respawn point.
+
+Notes: restart is a 0.5 s hold; the reset itself happens within the frame (485 ms from key down to reset in the browser). Checkpoints are per square, so neither can skip a challenge by respawning at a flag only the other reached; a square that falls before reaching any flag resets the level, as the story allows. Levels are now validated to have each checkpoint standing on a solid tile. Added the Pits test level (not in the run) to try it.
 
 ### US-5.3 Camera
 - [ ] T-5.3.1 Compute a bounding box around both squares.
@@ -137,7 +141,7 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [ ] T-4.5.4 Add the hazards to the level format and validate.
 
 ### US-4.3 Level progression
-- [ ] T-4.3.1 Define the level order list.
+- [ ] T-4.3.1 Define the level order list. (Started: `LEVEL_ORDER` in `src/levels/progress.js` holds the three test levels; the real tutorial order comes with T-4.3.2.)
 - [ ] T-4.3.2 Author levels 1 to 5 (tutorial: move, stack, carry, dismount, swap).
 - [ ] T-4.3.3 Author levels 6 to 10 (hazards and doors).
 - [ ] T-4.3.4 Author levels 11 to 15 (wobble and combined challenges).

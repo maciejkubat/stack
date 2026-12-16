@@ -65,7 +65,8 @@ The distance rows show the worst case across normal vision and the three simulat
 - **Player colors only on shapes, never on text:** player colors meet 3:1 (enough for shapes) but not always 4.5:1 (needed for text). On Paper, player 1's orange is only 3.17:1 against the background. So all text uses the palette's UI text color, and each player label has a small square swatch in the player's color.
 - **Whole pixels:** squares are drawn at whole-pixel positions (`SquareView`). At fractional positions the edge pixels blend with the background into colors outside the palette. A browser check of the play area found 128 blended pixels per frame on moving squares before snapping and 0 after, in every palette.
 - **Merged terrain:** solid tiles are merged into as few rectangles as possible before drawing (`mergeTiles`, `TerrainView`). The sandbox level's 110 tiles draw as 11 rectangles, so there are no seams between tiles when the camera zooms (T-5.3).
-- **Draw order** (`src/render/depth.js`): terrain, then squares, then UI text. The debug overlay draws above everything.
+- **Markers and ropes are rectangles too:** the exit door, the checkpoint flags and the `exit n/2` counter use the exit color (the counter uses the UI text color); the knob on the door is cut out in the background color. The pull-up rope, the raised checkpoint pennants and the restart bar are a player's own color, drawn as horizontal and vertical bars only, so they stay on whole pixels.
+- **Draw order** (`src/render/depth.js`): terrain, then the exit and checkpoint markers, then ropes, then squares, then UI text and banners. The debug overlay draws above everything.
 
 ## History
 

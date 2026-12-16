@@ -3,7 +3,9 @@ import { DEPTH } from './depth.js';
 // The level's exit and checkpoints. The exit is a doorway framing the whole
 // exit zone (posts and a lintel), with a label above it showing how many
 // squares are in (US-4.1); each checkpoint is a flag (a pole and a pennant).
-// Both use the palette's exit color, in rectangles only, so they stay crisp
+// A flag nobody has reached has its pennant lowered, in the exit color. Once
+// it is a square's checkpoint (US-4.4), a pennant in that square's color is
+// raised to the top, one per square. Rectangles only, so they stay crisp
 // (whole pixels, palette colors only).
 
 const FRAME = 3; // px, door posts and lintel
@@ -19,6 +21,8 @@ export class MarkersView {
    */
   constructor(scene, level, textStyle) {
     this.level = level;
+    // For each checkpoint, the players whose checkpoint it is.
+    this.owners = level.checkpoints.map(() => []);
     this.graphics = scene.add.graphics().setDepth(DEPTH.markers);
     const { x, y, w } = level.exit.bounds;
     this.label = scene.add
@@ -33,9 +37,22 @@ export class MarkersView {
     this.label.setText(`exit ${inside}/2`);
   }
 
-  /** @param {{ exit: number, text: number, background: number }} palette */
+  /** @param {{ exit: number, text: number, background: number, players: number[] }} palette */
   setColors(palette, cssColor) {
+    this.palette = palette;
+    this.label.setColor(cssColor(palette.text));
+    this.draw();
+  }
+
+  /** @param {{ index: number | null }[]} states each player's checkpoint */
+  setCheckpoints(states) {
+    this.owners = this.level.checkpoints.map((_, c) => states.flatMap((s, i) => (s.index === c ? [i] : [])));
+    if (this.palette) this.draw();
+  }
+
+  draw() {
     const g = this.graphics;
+    const palette = this.palette;
     const ts = this.level.tileMap.tileSize;
     g.clear();
     g.fillStyle(palette.exit);
@@ -51,13 +68,20 @@ export class MarkersView {
     g.fillRect(leafX + 2, y + FRAME + Math.round((h - FRAME) / 2), 3, 3);
     g.fillStyle(palette.exit);
 
-    for (const c of this.level.checkpoints) {
+    this.level.checkpoints.forEach((c, k) => {
       const poleX = c.x + 8;
-      g.fillRect(poleX, c.y + 4, POLE, ts - 4); // pole, standing on the floor
-      g.fillRect(poleX + POLE, c.y + 4, PENNANT.w, PENNANT.h); // pennant
-    }
-
-    this.label.setColor(cssColor(palette.text));
+      const top = c.y + 4;
+      g.fillStyle(palette.exit);
+      g.fillRect(poleX, top, POLE, ts - 4); // pole, standing on the floor
+      const owners = this.owners[k];
+      if (owners.length === 0) {
+        g.fillRect(poleX + POLE, c.y + ts - PENNANT.h - 3, PENNANT.w, PENNANT.h); // lowered
+      }
+      owners.forEach((player, slot) => {
+        g.fillStyle(palette.players[player]);
+        g.fillRect(poleX + POLE, top + slot * (PENNANT.h + 1), PENNANT.w, PENNANT.h); // raised
+      });
+    });
   }
 
   destroy() {

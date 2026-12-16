@@ -68,6 +68,15 @@ test('the exit tiles must be connected (diagonal does not count)', () => {
   assert.equal(problemsOf(withMap(['########', '#1.2.E.#', '#.....E#', '########'])).length, 1, 'diagonal is two groups');
 });
 
+test('checkpoints must stand on a solid tile (US-4.4)', () => {
+  const problems = problemsOf(withMap(['########', '#.C..EE#', '#1.2..C#', '###.####']));
+  assert.deepEqual(problems, [
+    'checkpoints ("C") must stand on a solid tile ("#"), so a respawned square lands there; not at row 2 column 3',
+  ]);
+  // Above a gap in the bottom edge, there is nothing to stand on either.
+  assert.equal(problemsOf(withMap(['########', '#....EE#', '#1.2C..#', '####.###'])).length, 1);
+});
+
 test('format, name and unknown fields', () => {
   assert.deepEqual(problemsOf({ name: 'x', map: GOOD.map }), ['"format" is missing (this game reads format 1)']);
   assert.deepEqual(problemsOf({ ...GOOD, format: 2 }), ['"format" is 2, but this game reads format 1']);

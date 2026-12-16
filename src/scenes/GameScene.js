@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
-import { JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, VIEW } from '../config.js';
+import { JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, RESTART, VIEW } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
+import { createRestartHold, updateRestartHolds } from '../gameplay/restart.js';
+import { createCheckpointState, handleFalls, updateCheckpoints } from '../gameplay/respawn.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -22,6 +24,7 @@ import { SquareView } from '../render/SquareView.js';
 import { TerrainView } from '../render/TerrainView.js';
 import { RopeView } from '../render/RopeView.js';
 import { MarkersView } from '../render/MarkersView.js';
+import { RestartView } from '../render/RestartView.js';
 
 // Text color comes from the palette (see applyPalette).
 const TEXT_STYLE = { fontFamily: 'monospace', fontSize: '13px' };
@@ -68,10 +71,14 @@ export class GameScene extends Phaser.Scene {
     this.jumpStates = [];
     this.dismountStates = [];
     this.pullStates = [];
+    this.checkpointStates = [];
     this.squareViews = [];
     this.spawnPlayers();
 
     this.createInput();
+    // Kept through resets, so holding on after a restart doesn't restart again.
+    this.restartHolds = this.playerInput.players.map(() => createRestartHold());
+    this.restartView = new RestartView(this);
 
     this.loop = new FixedStepLoop({
       stepMs: 1000 / PHYSICS.stepHz,
@@ -93,7 +100,7 @@ export class GameScene extends Phaser.Scene {
         .text(
           VIEW.width - 40,
           40,
-          'move A D / ← →   jump W / ↑   drop off S+W / ↓+↑\npull up: hold S / ↓ at a wall top   reset R / Bksp   debug `',
+          'move A D / ← →   jump W / ↑   drop off S+W / ↓+↑\npull up: hold S / ↓ at a wall top   restart: hold R / Bksp   debug `',
           { ...TEXT_STYLE, align: 'right' },
         )
         .setOrigin(1, 0)
@@ -160,13 +167,18 @@ export class GameScene extends Phaser.Scene {
     this.playerInput.poll();
     this.inputDebug.record();
     // Deferred: resetting the loop inside its own step would corrupt it.
-    if (this.playerInput.players.some((p) => p.restart.pressed)) this.pendingReset = true;
+    const restartButtons = this.playerInput.players.map((p) => p.restart);
+    if (updateRestartHolds(this.restartHolds, restartButtons, dt, RESTART.holdTime)) this.pendingReset = true;
     const movement = this.tuning.movement().params;
     const jump = this.tuning.jump();
     this.world.gravity = jump.gravity;
     this.world.maxFallSpeed = jump.maxFallSpeed;
-    updatePlayers(this.playerControls(), this.world, movement, jump, dt);
+    const players = this.playerControls();
+    updatePlayers(players, this.world, movement, jump, dt);
     this.world.step(dt);
+    // Checkpoints and falling out (US-4.4).
+    if (updateCheckpoints(this.level, players)) this.markersView.setCheckpoints(this.checkpointStates);
+    if (handleFalls(this.level, players, this.world, RESTART.fallMargin) === 'reset') this.pendingReset = true;
     this.debug.recordStep(performance.now() - t0);
   }
 
@@ -177,6 +189,7 @@ export class GameScene extends Phaser.Scene {
       this.jumpStates.push(createJumpState());
       this.dismountStates.push(createDismountState());
       this.pullStates.push(createPullState());
+      this.checkpointStates.push(createCheckpointState());
       this.squareViews.push(new SquareView(this, body, this.palettes.current.players[i]));
     });
   }
@@ -188,9 +201,11 @@ export class GameScene extends Phaser.Scene {
     this.jumpStates = [];
     this.dismountStates = [];
     this.pullStates = [];
+    this.checkpointStates = [];
     this.world.removeAllBodies();
     this.loop.reset();
     this.spawnPlayers();
+    this.markersView.setCheckpoints(this.checkpointStates);
   }
 
   movementLines() {
@@ -252,6 +267,7 @@ export class GameScene extends Phaser.Scene {
       jumpState: this.jumpStates[i],
       dismountState: this.dismountStates[i],
       pullState: this.pullStates[i],
+      checkpointState: this.checkpointStates[i],
     }));
   }
 
@@ -298,6 +314,7 @@ export class GameScene extends Phaser.Scene {
 
     for (const view of this.squareViews) view.render(alpha);
     this.ropeView.render(this.playerControls(), this.squareViews, this.palettes.current);
+    this.restartView.render(this.restartHolds, this.squareViews, RESTART.holdTime, this.palettes.current);
 
     this.playerLabels.forEach((label, i) => {
       const device = this.playerInput.slots.deviceFor(i);
