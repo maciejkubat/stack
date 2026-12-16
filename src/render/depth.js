@@ -16,6 +16,7 @@ export const DEPTH = {
   hud: 100, // the bars above and below the level
   ui: 101, // their text and markers
   banner: 110, // level complete
+  pause: 115, // pause menu overlay (US-6.2)
   debugText: 120,
 };
 

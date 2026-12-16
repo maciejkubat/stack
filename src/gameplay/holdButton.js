@@ -1,8 +1,7 @@
-// Hold a button to act (US-4.4, US-6.1): either player holds their restart
-// button for RESTART.holdTime to reset the level, or their pause button for
-// QUIT.holdTime to quit to the title. Letting go early cancels it, and after
+// Hold a button to act (US-4.4): either player holds their restart button for
+// RESTART.holdTime to reset the level. Letting go early cancels it, and after
 // it fires the button must be let go before it counts again, so holding on
-// doesn't fire over and over.
+// doesn't fire over and over. (Quitting is now the pause menu, US-6.2.)
 //
 // Pure JS (no Phaser) so it can be unit tested in Node.
 

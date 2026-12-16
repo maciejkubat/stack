@@ -119,7 +119,7 @@ Notes: zoom 0.6 to 1, padding around the pair, and a hard rule that both squares
 - [x] T-6.1.2 Scene flow: title, lobby, level, back.
 - [x] T-6.1.3 Check that launch to level takes 3 presses or fewer.
 
-Notes: the press that starts on the title also joins that device as player 1, so launch to level is two presses (tested for every pair of starting keys, and checked in the browser). Back: the restart button in an empty lobby, holding pause for 1 s in a level (until US-6.2's pause menu), and the end of the run. The palette button moved to the bottom bar to make room for the quit hint. See docs/input.md.
+Notes: the press that starts on the title also joins that device as player 1, so launch to level is two presses (tested for every pair of starting keys, and checked in the browser). Back: the restart button in an empty lobby, the pause menu's Quit option in a level (US-6.2 replaced the original hold-pause-to-quit), and the end of the run. The palette button moved to the bottom bar. See docs/input.md.
 
 **Milestone A: Playable prototype.** Two players, on gamepads or a shared keyboard, can stack, reach the exit in a test level, and restart.
 
@@ -176,8 +176,10 @@ Notes: see docs/feedback.md. Squash/stretch scales each square about its bottom 
 - [ ] T-5.5.3 Persist control settings.
 
 ### US-6.2 Pause
-- [ ] T-6.2.1 Pause menu (resume, restart, quit), openable by either player.
-- [ ] T-6.2.2 Freeze the simulation and input to gameplay while paused.
+- [x] T-6.2.1 Pause menu (resume, restart, quit), openable by either player.
+- [x] T-6.2.2 Freeze the simulation and input to gameplay while paused.
+
+Notes: see docs/pause.md. Either player's pause button opens the menu; left/right chooses Resume / Restart / Quit, jump confirms, pause again resumes, and clicking an option works too. While open, `GameScene` does not advance the fixed-step loop or run gameplay simulation, and only the menu reads input; resuming next frame cannot leak a jump or other held press. This replaces the old hold-pause-to-quit indicator (US-6.1); Quit is now a menu option and returns to the title or level select depending on where the level was launched.
 
 ### US-6.3 Level complete screen
 - [ ] T-6.3.1 Track the time and restart count per level.

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FEEDBACK, HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, QUIT, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
+import { FEEDBACK, HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
 import { createHold, updateHolds } from '../gameplay/holdButton.js';
@@ -9,6 +9,7 @@ import { createCheckpointState, updateCheckpoints } from '../gameplay/respawn.js
 import { afterWorldStep, beforeWorldStep, createHazards, handleHazards, resetHazards } from '../gameplay/hazards.js';
 import { collectFeedbackEvents, createFeedbackTracker } from '../gameplay/feedback.js';
 import { createSquashState, squashOnLand, stretchOnJump, updateSquash } from '../gameplay/squash.js';
+import { closePause, createPauseMenu, updatePauseMenu } from '../gameplay/pauseMenu.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -31,7 +32,7 @@ import { RopeView } from '../render/RopeView.js';
 import { MarkersView } from '../render/MarkersView.js';
 import { HazardView } from '../render/HazardView.js';
 import { RestartView } from '../render/RestartView.js';
-import { QuitView } from '../render/QuitView.js';
+import { PauseView } from '../render/PauseView.js';
 import { CameraRig } from '../render/CameraRig.js';
 
 // The wobble warning's flash: this long in each color.
@@ -101,9 +102,9 @@ export class GameScene extends Phaser.Scene {
     // Kept through resets, so holding on after a restart doesn't restart again.
     this.restartHolds = this.playerInput.players.map(() => createHold());
     this.restartView = new RestartView(this);
-    // Hold pause to quit to the title (US-6.1).
-    this.quitHolds = this.playerInput.players.map(() => createHold());
-    this.quitView = new QuitView(this, TEXT_STYLE);
+    // Pause menu (US-6.2): either player opens it; simulation freezes while open.
+    this.pauseMenu = createPauseMenu(this.playerInput.players.length);
+    this.pauseView = new PauseView(this, TEXT_STYLE, (option) => this.choosePauseOption(option));
 
     this.loop = new FixedStepLoop({
       stepMs: 1000 / PHYSICS.stepHz,
@@ -127,7 +128,7 @@ export class GameScene extends Phaser.Scene {
         .text(
           VIEW.width - 16,
           HUD.top / 2,
-          'move A D / ← →  jump W / ↑  drop off S+W / ↓+↑  pull up: hold S / ↓  restart: hold R / Bksp  quit: hold Esc / Enter',
+          'move A D / ← →  jump W / ↑  drop off S+W / ↓+↑  pull up: hold S / ↓  restart: hold R / Bksp  pause: Esc / Enter',
           TEXT_STYLE,
         )
         .setOrigin(1, 0.5)
@@ -197,14 +198,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   step(dt) {
+    // The pause menu freezes simulation and gameplay input: no fixed step runs
+    // while it is open (US-6.2).
+    if (this.pauseMenu.active) return;
     const t0 = performance.now();
     this.playerInput.poll();
     this.inputDebug.record();
+    // Either player's pause button opens the menu instead of running this step.
+    if (updatePauseMenu(this.pauseMenu, this.playerInput.players) === 'opened') return;
     // Deferred: resetting the loop inside its own step would corrupt it.
     const restartButtons = this.playerInput.players.map((p) => p.restart);
     if (updateHolds(this.restartHolds, restartButtons, dt, RESTART.holdTime)) this.pendingReset = true;
-    const pauseButtons = this.playerInput.players.map((p) => p.pause);
-    if (updateHolds(this.quitHolds, pauseButtons, dt, QUIT.holdTime)) this.pendingQuit = true;
     const movement = this.tuning.movement().params;
     const jump = this.tuning.jump();
     this.world.gravity = jump.gravity;
@@ -264,6 +268,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   resetLevel() {
+    closePause(this.pauseMenu);
     for (const view of this.squareViews) view.destroy();
     this.squareViews = [];
     this.playerBodies = [];
@@ -425,26 +430,25 @@ export class GameScene extends Phaser.Scene {
     this.cameraRig.assignCameras();
   }
 
-  update(time, delta) {
-    if (!this.level || this.completed) return;
-    const { steps, alpha } = this.loop.advance(delta);
-    if (this.pendingQuit) {
-      this.pendingQuit = false;
+  /** Run a chosen pause-menu option (US-6.2). */
+  choosePauseOption(option) {
+    closePause(this.pauseMenu);
+    if (option === 'restart') {
+      this.resetLevel();
+    } else if (option === 'quit') {
       if (this.fromSelect) this.returnToLevelSelect();
       else this.quitToTitle();
-      return;
     }
-    if (this.pendingReset) {
-      this.pendingReset = false;
-      this.resetLevel();
-    }
+    // 'resume': menu closes and the simulation continues next frame.
+  }
 
+  /** Draw the current scene state, optionally with the pause overlay frozen. */
+  renderFrame(time, delta, steps, alpha, paused = false) {
     this.renderSquares(alpha, time);
     this.hazardView.render(alpha);
     this.ropeView.render(this.playerControls(), this.squareViews, this.palettes.current);
     this.restartView.render(this.restartHolds, this.squareViews, RESTART.holdTime, this.palettes.current);
-    this.quitView.render(this.quitHolds, QUIT.holdTime, this.palettes.current, cssColor(this.palettes.current.text));
-    this.cameraRig.update(this.squareViews.map((v) => v.box), delta / 1000);
+    this.cameraRig.update(this.squareViews.map((v) => v.box), paused ? 0 : delta / 1000);
     this.markersView.placeLabel(this.cameraRig);
 
     this.playerLabels.forEach((label, i) => {
@@ -452,8 +456,41 @@ export class GameScene extends Phaser.Scene {
       label.setText(`P${i + 1}: ${device ? device.label : '(empty)'}`);
     });
 
-    this.debug.update({ delta, steps, alpha });
+    this.debug.update({ delta: paused ? 0 : delta, steps, alpha });
+    this.pauseView.render(this.pauseMenu, this.palettes.current, cssColor(this.palettes.current.text));
+  }
 
+  update(time, delta) {
+    if (!this.level || this.completed) return;
+
+    // Paused (US-6.2): no fixed steps, no gameplay input, no timers; only the
+    // menu reads the players' controls and the frozen world is redrawn.
+    if (this.pauseMenu.active) {
+      this.playerInput.poll();
+      this.inputDebug.record();
+      const choice = updatePauseMenu(this.pauseMenu, this.playerInput.players);
+      if (choice === 'restart' || choice === 'quit') {
+        this.choosePauseOption(choice);
+        return;
+      }
+      // 'resume' has already closed the menu; null means still paused.
+      const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
+      this.renderFrame(time, delta, 0, frozenAlpha, this.pauseMenu.active);
+      return;
+    }
+
+    const { steps, alpha } = this.loop.advance(delta);
+    // A pause press during a step stopped the step before simulating it.
+    if (this.pauseMenu.active) {
+      this.renderFrame(time, delta, steps, alpha, true);
+      return;
+    }
+    if (this.pendingReset) {
+      this.pendingReset = false;
+      this.resetLevel();
+    }
+
+    this.renderFrame(time, delta, steps, alpha, false);
     this.markersView.setProgress(countInExit(this.level, this.playerBodies));
     if (isLevelComplete(this.level, this.playerBodies)) this.completeLevel();
   }

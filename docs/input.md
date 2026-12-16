@@ -10,7 +10,7 @@ Devices and controls for US-7.2 (input), the title and scene flow for US-6.1, th
 | Jump | W | ↑ | A (Cross) |
 | Down (drop off with jump) | S | ↓ | D-pad down or stick down |
 | Restart: hold 0.5 s (in the lobby: press to leave, or with nobody in, to go back to the title) | R | Backspace | Back / Select |
-| Pause: hold 1 s in a level to quit to the title (the pause menu is US-6.2) | Esc | Enter | Start |
+| Pause: open the pause menu (Resume / Restart / Quit) | Esc | Enter | Start |
 
 Keys are bound by physical position (`KeyboardEvent.code`), so the halves stay in the same place on AZERTY and other layouts. The two halves share no keys. The names shown in the game come from `buttonNames` in `src/input/bindings.js`.
 
@@ -19,14 +19,14 @@ Keys are bound by physical position (`KeyboardEvent.code`), so the halves stay i
 ```
 title ──any button──▶ lobby ──both in, 1.5 s countdown──▶ levels ──last level done──▶ title
   ▲                     │                                    │
-  └──R / Bksp / Back────┘ (with nobody in)                   └──hold Esc / Enter / Start 1 s──▶ title
+  └──R / Bksp / Back────┘ (with nobody in)                   └──pause menu: Quit──▶ title
 ```
 
 - **Title** (`src/scenes/TitleScene.js`, rule in `src/lobby/Title.js`): the name, the two squares stacked, and one prompt, "press any button to start". Any button on any device starts, and **joins that device as player 1**, so the press isn't wasted. C changes the palette here too. L (or clicking `level select`) opens the level grid (US-4.6), which can also be opened from the lobby with L; its back action returns there.
 - **Two presses to play:** player 1's press on the title, player 2's press to join in the lobby, and the countdown starts the first level with no further presses. The story allows three.
 - **Back from the lobby:** the restart button backs out one step at a time. With someone in, it makes them leave. With nobody in, it goes back to the title. With one player in, a second device's restart button joins as usual.
-- **Back from a level:** hold pause (Esc, Enter or Start) for 1 s (`QUIT.holdTime` in `src/config.js`). A panel at the top of the level fills in that player's color, and letting go early cancels it. It is longer than the restart hold because it loses more. After the last level, the game also goes back to the title. Going back to the title always empties both player slots, so the next pair starts fresh.
-- **No leaked presses:** a button held when arriving at the title (still holding pause after quitting) doesn't start the game until it is let go and pressed again.
+- **Back from a level:** press pause (Esc, Enter or Start) to open the pause menu, then choose **Quit** (US-6.2, `docs/pause.md`). After the last level, the game also goes back to the title. Going back to the title always empties both player slots, so the next pair starts fresh.
+- **No leaked presses:** a button held when arriving at the title doesn't start the game until it is let go and pressed again.
 
 ## Lobby
 

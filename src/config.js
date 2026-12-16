@@ -160,12 +160,6 @@ export const RESTART = {
   fallMargin: 32, // px
 };
 
-// Quitting to the title (US-6.1): hold pause this long in a level. Longer
-// than restart: it loses more.
-export const QUIT = {
-  holdTime: 1, // s
-};
-
 // Lobby (US-3.1): once both players have joined, the game starts after this
 // countdown; either player can still leave to cancel it.
 export const LOBBY = {
