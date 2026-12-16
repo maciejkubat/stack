@@ -27,6 +27,7 @@ title ──any button──▶ lobby ──both in, 1.5 s countdown──▶ le
 - **Back from the lobby:** the restart button backs out one step at a time. With someone in, it makes them leave. With nobody in, it goes back to the title. With one player in, a second device's restart button joins as usual.
 - **Back from a level:** press pause (Esc, Enter or Start) to open the pause menu, then choose **Quit** (US-6.2, `docs/pause.md`). After the last level, the game also goes back to the title. Going back to the title always empties both player slots, so the next pair starts fresh.
 - **No leaked presses:** a button held when arriving at the title doesn't start the game until it is let go and pressed again.
+- **Controller disconnect (US-3.4):** unplugging a gamepad mid-level pauses the game and shows which player needs to reconnect; reconnecting that gamepad or pressing a button on another free device resumes (see docs/disconnect.md).
 
 ## Lobby
 

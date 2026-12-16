@@ -18,6 +18,11 @@ import {
   finishLevelStats,
   tickLevelStats,
 } from '../gameplay/completion.js';
+import {
+  createControllerWatch,
+  isWaitingToReconnect,
+  updateControllerWatch,
+} from '../input/controllerWatch.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -41,6 +46,7 @@ import { MarkersView } from '../render/MarkersView.js';
 import { HazardView } from '../render/HazardView.js';
 import { RestartView } from '../render/RestartView.js';
 import { PauseView } from '../render/PauseView.js';
+import { DisconnectView } from '../render/DisconnectView.js';
 import { CompleteView } from '../render/CompleteView.js';
 import { CameraRig } from '../render/CameraRig.js';
 
@@ -111,6 +117,9 @@ export class GameScene extends Phaser.Scene {
     this.spawnPlayers();
 
     this.createInput();
+    // Controller disconnect watch (US-3.4): any unplugged player freezes the game.
+    this.controllerWatch = createControllerWatch(this.playerInput.players.length);
+    this.disconnectView = new DisconnectView(this, TEXT_STYLE);
     // Kept through resets, so holding on after a restart doesn't restart again.
     this.restartHolds = this.playerInput.players.map(() => createHold());
     this.restartView = new RestartView(this);
@@ -212,12 +221,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   step(dt) {
-    // The pause menu freezes simulation and gameplay input: no fixed step runs
-    // while it is open (US-6.2).
-    if (this.pauseMenu.active) return;
+    // The pause menu or a disconnected controller freezes simulation and
+    // gameplay input: no fixed step runs while either is active (US-6.2, US-3.4).
+    if (this.pauseMenu.active || isWaitingToReconnect(this.controllerWatch)) return;
     const t0 = performance.now();
     this.playerInput.poll();
     this.inputDebug.record();
+    // A controller unplugged: pause before simulating this step (US-3.4).
+    updateControllerWatch(this.controllerWatch, this.playerInput);
+    if (isWaitingToReconnect(this.controllerWatch)) return;
     // Either player's pause button opens the menu instead of running this step.
     if (updatePauseMenu(this.pauseMenu, this.playerInput.players) === 'opened') return;
     // Per-level timer (US-6.3): only simulated gameplay time counts (no pause,
@@ -418,10 +430,26 @@ export class GameScene extends Phaser.Scene {
   updateCompleted(time, delta) {
     this.playerInput.poll();
     this.inputDebug.record();
+    updateControllerWatch(this.controllerWatch, this.playerInput);
+    if (isWaitingToReconnect(this.controllerWatch)) {
+      const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
+      this.renderFrame(time, delta, 0, frozenAlpha, true);
+      return;
+    }
     if (confirmCompletion(this.playerInput.players)) {
       this.confirmCompletion();
       return;
     }
+    const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
+    this.renderFrame(time, delta, 0, frozenAlpha, true);
+  }
+
+  /** A controller is disconnected (US-3.4): freeze and wait for reconnect. */
+  updateDisconnect(time, delta) {
+    closePause(this.pauseMenu);
+    this.playerInput.poll();
+    this.inputDebug.record();
+    updateControllerWatch(this.controllerWatch, this.playerInput);
     const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
     this.renderFrame(time, delta, 0, frozenAlpha, true);
   }
@@ -487,10 +515,22 @@ export class GameScene extends Phaser.Scene {
     const textColor = cssColor(this.palettes.current.text);
     this.pauseView.render(this.pauseMenu, this.palettes.current, textColor);
     this.completeView.render(this.completed ? this.completion : null, this.palettes.current, textColor);
+    this.disconnectView.render(
+      this.controllerWatch.waiting,
+      this.playerInput.slots.devices.map((d) => (d ? d.label : '')),
+      this.palettes.current,
+      textColor,
+    );
   }
 
   update(time, delta) {
     if (!this.level) return;
+    // A disconnected controller pauses everything, including the summary
+    // screen, until that player reconnects or a free device takes the slot.
+    if (isWaitingToReconnect(this.controllerWatch)) {
+      this.updateDisconnect(time, delta);
+      return;
+    }
     if (this.completed) {
       this.updateCompleted(time, delta);
       return;
@@ -501,6 +541,13 @@ export class GameScene extends Phaser.Scene {
     if (this.pauseMenu.active) {
       this.playerInput.poll();
       this.inputDebug.record();
+      updateControllerWatch(this.controllerWatch, this.playerInput);
+      if (isWaitingToReconnect(this.controllerWatch)) {
+        closePause(this.pauseMenu);
+        const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
+        this.renderFrame(time, delta, 0, frozenAlpha, true);
+        return;
+      }
       const choice = updatePauseMenu(this.pauseMenu, this.playerInput.players);
       if (choice === 'restart' || choice === 'quit') {
         this.choosePauseOption(choice);
@@ -513,7 +560,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     const { steps, alpha } = this.loop.advance(delta);
-    // A pause press during a step stopped the step before simulating it.
+    // A disconnect or pause press during a step stopped the step before simulating it.
+    if (isWaitingToReconnect(this.controllerWatch)) {
+      this.renderFrame(time, delta, steps, alpha, true);
+      return;
+    }
     if (this.pauseMenu.active) {
       this.renderFrame(time, delta, steps, alpha, true);
       return;

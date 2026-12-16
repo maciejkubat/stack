@@ -199,9 +199,11 @@ Notes: see docs/completion.md. `src/gameplay/completion.js` tracks simulated lev
 - [ ] T-2.5.3 Rebalance the levels, and add levels that use sizes.
 
 ### US-3.4 Controller disconnect
-- [ ] T-3.4.1 Detect a gamepad disconnecting mid-level.
-- [ ] T-3.4.2 Pause and show which player needs to reconnect.
-- [ ] T-3.4.3 Resume when that player reconnects or presses a button on another free device.
+- [x] T-3.4.1 Detect a gamepad disconnecting mid-level.
+- [x] T-3.4.2 Pause and show which player needs to reconnect.
+- [x] T-3.4.3 Resume when that player reconnects or presses a button on another free device.
+
+Notes: see docs/disconnect.md. `controllerWatch` detects an assigned disconnected gamepad after each input poll and freezes the level (fixed steps and gameplay input stop, including paused/completed screens). The disconnect overlay names the player and device needing reconnection; reconnecting the same gamepad resumes automatically, or a button press on a free gamepad or unused keyboard half takes over the slot. Devices are primed on reconnect so the press never leaks as a jump.
 
 ### US-5.4 Audio
 - [ ] T-5.4.1 Compose or source a quiet looping base track.

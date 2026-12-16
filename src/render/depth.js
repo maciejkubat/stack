@@ -17,6 +17,7 @@ export const DEPTH = {
   ui: 101, // their text and markers
   banner: 110, // level complete summary (US-6.3)
   pause: 115, // pause menu overlay (US-6.2)
+  disconnect: 117, // controller disconnected overlay (US-3.4)
   debugText: 120,
 };
 
