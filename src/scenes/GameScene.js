@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FEEDBACK, HUD, JUMP, LEVEL_FLOW, MOVEMENT, PHYSICS, PULL_UP, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
+import { FEEDBACK, HUD, JUMP, MOVEMENT, PHYSICS, PULL_UP, RENDER_SCALE, RESTART, VIEW, WOBBLE } from '../config.js';
 import { createDismountState } from '../gameplay/dismount.js';
 import { createPullState } from '../gameplay/pullUp.js';
 import { createHold, updateHolds } from '../gameplay/holdButton.js';
@@ -10,6 +10,14 @@ import { afterWorldStep, beforeWorldStep, createHazards, handleHazards, resetHaz
 import { collectFeedbackEvents, createFeedbackTracker } from '../gameplay/feedback.js';
 import { createSquashState, squashOnLand, stretchOnJump, updateSquash } from '../gameplay/squash.js';
 import { closePause, createPauseMenu, updatePauseMenu } from '../gameplay/pauseMenu.js';
+import {
+  buildCompletion,
+  confirmCompletion,
+  countRestart,
+  createLevelStats,
+  finishLevelStats,
+  tickLevelStats,
+} from '../gameplay/completion.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
@@ -33,6 +41,7 @@ import { MarkersView } from '../render/MarkersView.js';
 import { HazardView } from '../render/HazardView.js';
 import { RestartView } from '../render/RestartView.js';
 import { PauseView } from '../render/PauseView.js';
+import { CompleteView } from '../render/CompleteView.js';
 import { CameraRig } from '../render/CameraRig.js';
 
 // The wobble warning's flash: this long in each color.
@@ -59,6 +68,9 @@ export class GameScene extends Phaser.Scene {
     const savedLevel = this.progress ? this.progress.currentLevel() : DEFAULT_LEVEL;
     this.levelName = data.level || params.get('level') || savedLevel;
     this.completed = false;
+    this.completion = null;
+    this.completionLeaving = false;
+    this.levelStats = createLevelStats();
     this.level = this.loadChosenLevel(this.levelName);
     if (!this.level) return;
     const { tileMap } = this.level;
@@ -105,6 +117,8 @@ export class GameScene extends Phaser.Scene {
     // Pause menu (US-6.2): either player opens it; simulation freezes while open.
     this.pauseMenu = createPauseMenu(this.playerInput.players.length);
     this.pauseView = new PauseView(this, TEXT_STYLE, (option) => this.choosePauseOption(option));
+    // Level-complete summary screen (US-6.3).
+    this.completeView = new CompleteView(this, TEXT_STYLE, () => this.confirmCompletion());
 
     this.loop = new FixedStepLoop({
       stepMs: 1000 / PHYSICS.stepHz,
@@ -206,6 +220,9 @@ export class GameScene extends Phaser.Scene {
     this.inputDebug.record();
     // Either player's pause button opens the menu instead of running this step.
     if (updatePauseMenu(this.pauseMenu, this.playerInput.players) === 'opened') return;
+    // Per-level timer (US-6.3): only simulated gameplay time counts (no pause,
+    // no completion screen).
+    tickLevelStats(this.levelStats, dt);
     // Deferred: resetting the loop inside its own step would corrupt it.
     const restartButtons = this.playerInput.players.map((p) => p.restart);
     if (updateHolds(this.restartHolds, restartButtons, dt, RESTART.holdTime)) this.pendingReset = true;
@@ -269,6 +286,7 @@ export class GameScene extends Phaser.Scene {
 
   resetLevel() {
     closePause(this.pauseMenu);
+    countRestart(this.levelStats);
     for (const view of this.squareViews) view.destroy();
     this.squareViews = [];
     this.playerBodies = [];
@@ -358,27 +376,54 @@ export class GameScene extends Phaser.Scene {
     }));
   }
 
-  // Both squares are in the exit (US-4.1): freeze, show a banner, then the
-  // next level. After the last level, back to the title (US-6.1).
+  // Both squares are in the exit (US-4.1): freeze, save progress and show the
+  // summary screen (US-6.3) with time, restarts and a prompt for what's next.
   completeLevel() {
     this.completed = true;
+    finishLevelStats(this.levelStats);
     this.sfx?.play('win');
     if (this.progress) this.progress.complete(this.levelName);
-    // A level launched from the level select returns to the grid (US-4.6).
-    if (this.fromSelect) {
-      this.showBanner(`${this.level.name}: complete!`, 'back to level select...');
-      this.time.delayedCall(LEVEL_FLOW.completeDelay * 1000, () => this.returnToLevelSelect());
+    let nextId = null;
+    let nextName = null;
+    if (!this.fromSelect) {
+      const inRun = LEVEL_ORDER.includes(this.levelName);
+      const next = inRun ? nextLevel(this.levelName) : LEVEL_ORDER[0];
+      if (next) {
+        nextId = next;
+        nextName = LEVEL_FILES[next]?.name ?? next;
+      }
+    }
+    this.completion = buildCompletion({
+      levelName: this.levelName,
+      levelTitle: this.level.name,
+      stats: this.levelStats,
+      fromSelect: this.fromSelect,
+      nextId,
+      nextName,
+    });
+    this.cameraRig.assignCameras();
+  }
+
+  /** Leave the complete screen: next level, level select, or title. */
+  confirmCompletion() {
+    if (this.completionLeaving || !this.completion) return;
+    this.completionLeaving = true;
+    const { action, next } = this.completion;
+    if (action === 'next') this.scene.restart({ level: next });
+    else if (action === 'select') this.returnToLevelSelect();
+    else this.quitToTitle();
+  }
+
+  /** While completed: poll for the continue prompt, keep the frozen summary drawn. */
+  updateCompleted(time, delta) {
+    this.playerInput.poll();
+    this.inputDebug.record();
+    if (confirmCompletion(this.playerInput.players)) {
+      this.confirmCompletion();
       return;
     }
-    const inRun = LEVEL_ORDER.includes(this.levelName);
-    const next = inRun ? nextLevel(this.levelName) : LEVEL_ORDER[0];
-    if (next) {
-      this.showBanner(`${this.level.name}: complete!`, `next: ${LEVEL_FILES[next]?.name ?? next}`);
-      this.time.delayedCall(LEVEL_FLOW.completeDelay * 1000, () => this.scene.restart({ level: next }));
-    } else {
-      this.showBanner('All levels complete!', 'Well played. Back to the title...');
-      this.time.delayedCall(LEVEL_FLOW.allDoneDelay * 1000, () => this.quitToTitle());
-    }
+    const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
+    this.renderFrame(time, delta, 0, frozenAlpha, true);
   }
 
   /**
@@ -412,24 +457,6 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  showBanner(title, subtitle) {
-    const palette = this.palettes.current;
-    const w = 420;
-    const h = 92;
-    const x = (VIEW.width - w) / 2;
-    const y = (VIEW.height - h) / 2;
-    const g = this.add.graphics().setDepth(DEPTH.banner);
-    g.fillStyle(palette.exit);
-    g.fillRect(x - 3, y - 3, w + 6, h + 6);
-    g.fillStyle(palette.background);
-    g.fillRect(x, y, w, h);
-    const style = { ...TEXT_STYLE, color: cssColor(palette.text) };
-    this.add.text(VIEW.width / 2, y + 22, title, { ...style, fontSize: '22px' }).setOrigin(0.5, 0).setDepth(DEPTH.banner + 1);
-    this.add.text(VIEW.width / 2, y + 58, subtitle, style).setOrigin(0.5, 0).setDepth(DEPTH.banner + 1);
-    // The game is frozen from here, so the rig won't run again: place the banner now.
-    this.cameraRig.assignCameras();
-  }
-
   /** Run a chosen pause-menu option (US-6.2). */
   choosePauseOption(option) {
     closePause(this.pauseMenu);
@@ -457,11 +484,17 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.debug.update({ delta: paused ? 0 : delta, steps, alpha });
-    this.pauseView.render(this.pauseMenu, this.palettes.current, cssColor(this.palettes.current.text));
+    const textColor = cssColor(this.palettes.current.text);
+    this.pauseView.render(this.pauseMenu, this.palettes.current, textColor);
+    this.completeView.render(this.completed ? this.completion : null, this.palettes.current, textColor);
   }
 
   update(time, delta) {
-    if (!this.level || this.completed) return;
+    if (!this.level) return;
+    if (this.completed) {
+      this.updateCompleted(time, delta);
+      return;
+    }
 
     // Paused (US-6.2): no fixed steps, no gameplay input, no timers; only the
     // menu reads the players' controls and the frozen world is redrawn.

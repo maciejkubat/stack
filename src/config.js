@@ -143,13 +143,6 @@ export const FEEDBACK = {
   },
 };
 
-// Level flow (US-4.1): how long the banner shows after both squares reach
-// the exit, before the next level (or, after the last, before starting over).
-export const LEVEL_FLOW = {
-  completeDelay: 1.5, // s
-  allDoneDelay: 4, // s
-};
-
 // Restart and respawn (US-4.4).
 export const RESTART = {
   // Hold restart this long to reset the level, so a stray tap can't wipe out

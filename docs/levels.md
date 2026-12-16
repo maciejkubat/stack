@@ -60,10 +60,10 @@ New files in `levels/` are picked up automatically (`src/levels/index.js` bundle
 The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: 01 Move, 02 Stack, 03 Carry, 04 Dismount, 05 Swap, 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split, 11 Wobble, 12 Ferry, 13 Switchback, 14 Tower and 15 Finale. Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order. Progress is saved between sessions by `ProgressStore`; the run resumes at the first uncompleted level.
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
-- **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows a banner, "<level>: complete!" with the next level's name, and 1.5 s later the next level starts (`LEVEL_FLOW.completeDelay` in `src/config.js`).
-- **The end of the run:** after the last level the banner says "All levels complete!", and 4 s later the game goes back to the title (`LEVEL_FLOW.allDoneDelay`, US-6.1). A level opened with `?level=` that isn't in the run is followed by the first level.
+- **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows the level-complete screen (US-6.3): the level name, `time: ...` and `restarts: ...`, and a prompt with the next level's name. Press jump (`W` / `↑` / gamepad A), pause (`Enter` / `Esc` / Start) or click to continue; the next level starts only after that confirmation.
+- **The end of the run:** after the last level the summary says "All levels complete!" and its prompt returns to the title. A level opened with `?level=` that isn't in the run is followed by the first level.
 
-Saving progress is T-4.3.5, and the full level-complete screen is US-6.3.
+Saving progress is T-4.3.5; the full level-complete screen is US-6.3 (see docs/completion.md).
 
 ## Restart, falling out and checkpoints (US-4.4)
 
@@ -202,4 +202,4 @@ Open the level grid from the title or lobby with **L** or by clicking the `level
 
 Controls: `← →` / `A D` or stick/d-pad left/right choose (wrapping through the list); `S` / `↓` down moves a row; jump (`W`, `↑`, gamepad A) or `Enter` / `Space` / clicking an unlocked cell launches; `Esc` / `Backspace` / gamepad Back or Start returns to the title or lobby where the grid was opened; `C` or clicking the palette label changes palette. Launching fills any empty player slots with free keyboard halves without replacing assigned gamepads.
 
-Completing a level launched from the grid saves progress/unlocks the next level and returns to the grid with that level selected after the complete banner; quitting via the pause menu (US-6.2) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, locked launch refusal and slot filling.
+Completing a level launched from the grid saves progress/unlocks the next level and shows the complete screen with a prompt to return to level select (US-6.3); quitting via the pause menu (US-6.2) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, locked launch refusal and slot filling.

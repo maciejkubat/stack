@@ -97,7 +97,7 @@ The game is for exactly two players, so a stack is at most two squares: one on t
 - [x] T-4.1.2 Track which squares are inside, and win when both are.
 - [x] T-4.1.3 Render progress ("1 of 2") on the exit.
 
-Notes: done together with drawing the exit as a door and checkpoints as flags. Winning shows a banner and moves on to the next level in `LEVEL_ORDER` (the start of T-4.3.1); after the last level the run starts over (since US-6.1: back to the title).
+Notes: done together with drawing the exit as a door and checkpoints as flags. Winning froze the game and showed a short banner before moving on to the next level in `LEVEL_ORDER`; US-6.3 replaced that banner with the level-complete summary screen and its next-level prompt.
 
 ### US-4.4 Restart and checkpoints
 - [x] T-4.4.1 Instant level reset on restart.
@@ -182,8 +182,10 @@ Notes: see docs/feedback.md. Squash/stretch scales each square about its bottom 
 Notes: see docs/pause.md. Either player's pause button opens the menu; left/right chooses Resume / Restart / Quit, jump confirms, pause again resumes, and clicking an option works too. While open, `GameScene` does not advance the fixed-step loop or run gameplay simulation, and only the menu reads input; resuming next frame cannot leak a jump or other held press. This replaces the old hold-pause-to-quit indicator (US-6.1); Quit is now a menu option and returns to the title or level select depending on where the level was launched.
 
 ### US-6.3 Level complete screen
-- [ ] T-6.3.1 Track the time and restart count per level.
-- [ ] T-6.3.2 Show the summary and a "next level" prompt.
+- [x] T-6.3.1 Track the time and restart count per level.
+- [x] T-6.3.2 Show the summary and a "next level" prompt.
+
+Notes: see docs/completion.md. `src/gameplay/completion.js` tracks simulated level time (pauses and the summary excluded) and resets (hold restart, pause Restart, hazard resets), builds the summary data and confirms the prompt. `CompleteView` draws the summary panel (`time: 12.3 s`, `restarts: 2`, next-level/level-select/title line and prompt) for either player's jump/pause press or a click. Completing a level freezes the game on this screen instead of auto-advancing; the prompt decides between the next level, back to level select (US-4.6) or back to title after the last level.
 
 **Milestone B: Complete game.** 15 levels, hazards, stability, menus, accessibility, and saved progress.
 
