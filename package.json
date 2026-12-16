@@ -1,0 +1,21 @@
+{
+  "name": "stack",
+  "version": "0.1.0",
+  "description": "Stack: a minimalist 2D couch co-op game about stacking squares.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test",
+    "palette": "node scripts/palette-report.js",
+    "levels": "node scripts/check-levels.js"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

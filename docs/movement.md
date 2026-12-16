@@ -1,0 +1,239 @@
+# Stack: Movement, Jumping and Stacking
+
+Horizontal movement for US-1.1 (move my square), jumping for US-1.2 (jump), standing on and being carried by your partner for US-1.3 (land on my partner), the boosted jump off your partner for US-2.1, carrying your partner for US-2.2, and dropping off your partner for US-2.3. The code is in `src/gameplay/movement.js`, `src/gameplay/jump.js`, `src/gameplay/stacking.js`, `src/gameplay/dismount.js`, `src/gameplay/players.js` and `src/physics/World.js`, and the settings are in `MOVEMENT` and `JUMP` in `src/config.js`.
+
+## Controls
+
+| | Player 1 (left half) | Player 2 (right half) | Gamepad |
+|---|---|---|---|
+| Move | A / D | ← / → | Left stick or d-pad |
+| Jump | W | ↑ | A (Cross) |
+| Drop off your partner | S + W | ↓ + ↑ | Down + A |
+
+The analog stick sets a proportional speed: half tilt walks at half speed. The d-pad and keys always move at full speed. Holding jump longer jumps higher.
+
+## How it works
+
+Each physics step, before the world moves the bodies, a square's horizontal speed moves toward `input × maxSpeed`. The rate depends on the situation:
+
+| Situation | Rate used |
+|---|---|
+| Speeding up on the ground | ground acceleration |
+| No input, on the ground | ground deceleration |
+| Input against current motion, on the ground | turn acceleration (until the square stops, then ground acceleration) |
+| Stick eased back to a smaller tilt | ground or air deceleration, down to the new speed |
+| Any input in the air | air acceleration |
+| No input in the air | air deceleration |
+
+The world then moves the square and stops it flush at walls, terrain and the other square. Pushing into a wall doesn't jitter.
+
+## Settings
+
+The settings describe how movement should feel, and the accelerations are derived from them (`movementParams`).
+
+| Setting | Value | Meaning | Derived |
+|---|---|---|---|
+| `maxSpeed` | 256 px/s | 8 tiles a second, so crossing the sandbox level takes about 3.5 s | |
+| `timeToMaxSpeed` | 0.10 s | Standing to full speed on the ground | ground accel 2560 px/s² |
+| `stopTime` | 0.08 s | Full speed to standing on the ground, after letting go | ground decel 3200 px/s² |
+| `turnTime` | 0.06 s | Cancelling full speed by pushing the other way. Faster than stopping, because the player is actively steering. | turn accel 4267 px/s² |
+| `airControl` | 0.6 | Air acceleration as a fraction of ground acceleration | air accel 1536 px/s² |
+| `airStopTime` | 0.35 s | Full speed to standing in the air. Letting go mid-air keeps some momentum. | air decel 731 px/s² |
+| `carrySpeedScale` | 0.75 | Top speed multiplier while carrying your partner (US-2.2) | 192 px/s while carrying |
+| `dismountSpeed` | 256 px/s | Sideways speed, relative to your partner, when dropping off them (US-2.3) | off in about 8 steps |
+
+## Feel targets
+
+The acceptance criterion "responsive, with no floaty sliding" is made measurable with these targets. `test/movementFeel.test.js` checks them against the real settings.
+
+| Target | Limit | Measured |
+|---|---|---|
+| Time to full speed | ≤ 0.12 s | 0.117 s |
+| Time to stop after letting go | ≤ 0.1 s | 0.083 s |
+| Slide while stopping | < 16 px (half a square) | 8.2 px |
+| Full speed one way to full speed the other | ≤ 0.25 s | 0.167 s |
+
+The tests also check that turning is at least as snappy as stopping, that air control is weaker than ground control but still usable (at least 0.3), and that crossing the level at full speed takes 2 to 6 seconds.
+
+Measured times are whole physics steps (1/60 s), so they can be slightly longer than the settings. For example, 0.10 s to full speed measures as 7 steps (0.117 s) because of rounding in the last step.
+
+A browser check of the running game, using real key presses, measured the same numbers: 7 steps to full speed, then 5 steps (0.083 s) and 8.18 px to stop. It also confirmed that both players move at once, stop flush against each other and against walls, and that a half-tilted stick walks at 128 px/s.
+
+## Jumping
+
+### How it works
+
+Each physics step, after movement and before the world moves the bodies, `updateJump`:
+
+1. **Tracks the ground:** counts how many steps the square has been in the air.
+2. **Starts a jump** if jump was pressed recently enough (buffering) and the square is on the ground or left it recently enough (coyote time), and it hasn't already jumped since it last stood on the ground. The square's upward speed is set to the take-off speed.
+3. **Cuts the jump short** if the button isn't held while the square is still rising faster than the cut speed. This gives variable jump height.
+4. **Sets fall gravity:** gravity is multiplied while falling, so jumps rise smoothly but land quickly.
+
+### Settings
+
+Gravity and the jump speeds are derived from the jump settings (`jumpParams`). Because the derivation accounts for the 60 Hz physics steps, jumps in the game reach exactly the configured heights. The textbook formula would fall about 4 px short.
+
+| Setting | Value | Meaning | Derived |
+|---|---|---|---|
+| `height` | 80 px | Full jump. Clears a 2-tile wall (64 px) but not a 3-tile wall (96 px), which needs stacking. | take-off 513 px/s |
+| `minHeight` | 40 px | A tap (jump released straight away). Clears a 1-tile step. | cut speed 329 px/s |
+| `timeToApex` | 0.32 s | Ground to the top of a full jump | gravity 1563 px/s² |
+| `fallGravityScale` | 1.6 | Gravity multiplier while falling | fall gravity 2500 px/s² |
+| `maxFallSpeed` | 900 px/s | Terminal falling speed | |
+| `coyoteTime` | 0.1 s | Can still jump this long after walking off a ledge | 6 steps |
+| `bufferTime` | 0.1 s | A jump pressed this long before landing still happens | 6 steps |
+| `partnerBoost` | 1.5 | Jump height multiplier when jumping off your partner (US-2.1). Applies to full jumps and taps. | 120 px full, 60 px tap; take-off 625.5 px/s |
+| `carryJumpScale` | 0.6 | Jump height multiplier while carrying your partner (US-2.2). A fixed hop with no variable height. | 48 px; take-off 400.5 px/s |
+
+### Targets and measurements
+
+`test/jumpFeel.test.js` checks these with the real settings, by simulating the square in a real physics world:
+
+| Target | Measured |
+|---|---|
+| A full jump rises `height` (80 px), within 0.5 px | 80.05 px |
+| A tap rises `minHeight` (40 px), within 0.5 px | 40.1 px |
+| Holding longer never jumps lower | 40.1, 47.7, 61.8, 74.1, then 80 px for 1, 2, 4, 6 and 9+ steps held |
+| A full jump takes 0.5 to 0.9 s from take-off to landing | 0.58 s (19 steps up) |
+| Clears a 1-tile step with a tap, and a 2-tile wall with a full jump | yes |
+| Cannot clear a 3-tile wall | correct |
+| Coyote time: can jump 1 to 6 steps after walking off a ledge, not 7 or later | exact |
+| Buffering: a press 1 to 6 steps before landing jumps on landing, 7 or more does not | exact |
+| No mid-air jumps: pressing in the air, and coyote time after a normal jump, never give a second jump | correct |
+| Holding jump doesn't keep jumping | correct |
+
+Holding jump for more than about 0.13 s (8 steps) always gives the full jump, because by then the square's upward speed is already below the cut speed. Lowering `minHeight` widens that window if playtesting shows players want finer control.
+
+A buffered jump follows the button at the moment of landing: if jump is still held, it's a full jump, and if it was a quick tap, it's a short hop.
+
+### Browser checks
+
+Checked in the running game:
+
+- **Real key presses:** a tap rose 40.05 px, a 100 ms press rose 74.14 px, and a long press rose 80.04 px. Player 2 jumped over the sandbox's 1-tile step and 2-tile block while walking. The ground flag stayed true on all 73 steps of walking on flat floor.
+- **Coyote time and buffering on exact steps:** inputs were injected into the game's own keyboard state inside the step loop, because real key presses can't be timed to a single 1/60 s step. Player 2 walked off the 2-tile block. Pressing 3 or 6 steps after leaving jumped in mid-air, and 7 or 12 steps didn't. On a 13-step fall, pressing 1, 3 or 6 steps before landing jumped on landing, and 7 steps before didn't.
+
+## Stacking
+
+### Rules
+
+- **Standing on:** after each physics step, every square looks for a square directly below it, in contact within 0.000001 px. That square is its `groundBody`. Contact rather than overlap is what lets a stack falling together, exactly flush, still count as stacked.
+- **Roles:** a square standing on its partner is the *top* (`isOnPartner`), and a square with its partner standing on it is the *bottom* (`isCarrying`, using the body's `rider`, the reverse of `groundBody`). The debug overlay shows `top` and `bottom`.
+- **Ground:** standing on a partner counts as being on the ground only while the partner is on the ground themselves. So the top square can jump off a standing partner, but not off a falling or jumping one. Without this rule, a square could land on its falling partner and jump again in mid-air.
+- **No coyote time off an airborne partner:** while the top square rides a partner who is in the air, it gets no coyote time either. Without this, the top square could jump up to 6 steps after its partner's carrying jump and rise 150.9 px instead of 120, clearing a 5-tile wall. Walking off the edge of a *standing* partner still gets coyote time.
+- **Boosted jump (US-2.1):** a jump off the partner, including a coyote jump just after walking off them, multiplies the jump heights by `partnerBoost`. The jump state remembers whether the last ground was the partner.
+- **Carrying (US-2.2):** the bottom square's top speed is multiplied by `carrySpeedScale`. Its jump is a fixed hop of `height × carryJumpScale`. A carrying jump has no variable height because the partner is lifted at the full take-off speed: when it could be cut, a tapped carrying jump rose 40 px while the partner was flung 80 px, separating by up to 72 px.
+- **Carried along:** a square that was standing on its partner at the start of a step is moved along by however far the partner actually moved that step, with normal collision. If the partner walks into a wall, both stop. If the partner walks under a gap only one square high, the top square hits the edge, is scraped off, and drops.
+- **Lift:** at the start of each step, a square standing on its partner is never moving down faster, or up slower, than the partner. When the partner jumps, the top square gets the partner's upward speed, and since both then get the same gravity, they rise and fall as one. A top square's own jump is faster, so it is never overridden.
+- **Relative speed:** while riding, the top square's horizontal speed is relative to its partner. Getting off (jumping or walking off) adds the partner's speed, and landing on a moving partner subtracts it. So jumping off a walking partner keeps their speed, and holding the same direction lands you back on them.
+- **Order:** each step, gravity is applied first. Then squares moving up are moved highest first, and the rest lowest first (ties broken by id). Each square moves out of the way before the one behind it in its direction of travel, so a stack falls together and rises together. The order uses the speed *after* gravity: ordering by the speed before gravity opened a 0.127 px gap on the step where a jumping stack turns over at the top.
+
+### Checks
+
+`test/stacking.test.js` and `test/stackStability.test.js` cover the rules above in a real physics world, using both possible orders of adding the squares. The stability tests run for 10 simulated seconds:
+
+| Check | Result |
+|---|---|
+| Resting for 10 s | No movement at all, flush on every step |
+| Bottom square walking with starts, stops, turns and analog speeds for 10 s | The top square never slides, sinks or bobs |
+| Top square walking around on a walking partner | Flush on every step |
+| Top square jumping and landing back 10 times | Flush after every landing |
+| Falling stack, and a stack walking off a 2-tile ledge | Gap of 0 on every step, lands stacked |
+| What is drawn on screen (about 1,300 frames, at 5 interpolation points per step, with fractional positions) | The drawn squares never show a gap, an overlap or a sideways offset |
+
+Before the processing order was fixed, a falling stack with the top square processed first opened a 0.43 px gap on its first step, and a stack walking off a ledge came apart. The tests reproduced both before the fix.
+
+Browser checks in the running game, with player 1 (added to the world first, the order that used to fail) on top of player 2:
+
+- Player 1 on player 2 is grounded and stands on player 2. A real W press jumped 80.04 px off player 2 and landed back on top.
+- Player 2 walking at full speed for 92 steps: player 1's position relative to player 2 changed by exactly 0.
+- A stack dropped from mid-air (12 steps in the air) and a stack walking off the 2-tile block (13 steps in the air): gap 0, slide 0, still stacked on landing.
+- Resting for 2 s, then walking right, left and right: over 231 physics steps and 231 drawn frames, the gap, overlap and sideways offset were all 0 px, and the bottom square's height never changed.
+
+### Boosted jump and carrying checks (US-2.1, US-2.2)
+
+`test/roles.test.js`, `test/boostJump.test.js` and `test/carryJump.test.js` check these in a real physics world:
+
+| Check | Result |
+|---|---|
+| Full jump off the partner | 120 px (80 × 1.5) |
+| Tap off the partner | 60 px (40 × 1.5) |
+| Jump from the ground, even next to the partner, and the bottom square's own jump | 80 px, not boosted |
+| Coyote jump just after walking off the partner | boosted |
+| Carrying, top speed | 192 px/s, back to 256 px/s as soon as the partner hops off |
+| Carrying jump, held or tapped | 48 px both, the partner lifted the same, gap 0 every step |
+| Carrying jump in both orders of adding the squares, while walking, and under a low ceiling | the stack stays together; under the ceiling both stop with no overlap |
+| Top square pressing jump 1 to 8 steps into its partner's carrying jump | rides the 48 px hop, no extra height |
+
+Level-design rules the tests confirm:
+
+| Situation | Clears | Doesn't clear |
+|---|---|---|
+| Jump from the ground | 2-tile wall | 3-tile wall |
+| Carrying jump, with the partner aboard | 1-tile step | 2-tile wall (for the bottom square) |
+| Jump off a standing partner, without the boost | 3-tile wall | 4-tile wall |
+| Jump off a standing partner, with the boost | 4-tile wall | 5-tile wall |
+
+A brute-force check tried 91 combinations of jump timings for the two players against 4-tile and 5-tile walls. The top square got over the 4-tile wall in 28 of them and over the 5-tile wall in none.
+
+Browser checks in the running game, with real key presses unless noted:
+
+- **Roles:** apart, neither role. Stacked, player 1 is `top` and player 2 is `bottom`. Mid-jump, neither. Landed back, the roles return.
+- **Boost:** held jump off the partner 120 px, tapped 60.05 px, held from the floor 80.04 px.
+- **Carrying:** walking at 192 px/s. Held carrying jump 48.05 px, tapped 48.05 px, the partner lifted the same with a gap of 0. After the partner hopped off, walking at 256 px/s again.
+- **Lift (before the carrying jump was reduced):** a full carrying jump lifted the partner 80.04 px with a gap of 0 on all 68 steps.
+- **No coyote off an airborne partner** (presses injected on exact steps): player 1 pressing jump 3 steps into player 2's carrying jump just rode the 48 px hop.
+
+## Dropping off (US-2.3)
+
+### Rules
+
+- **Down + jump while standing on your partner drops off to the side.** It isn't a jump: the square never rises, and the jump press is used up (it can't jump at once or as a buffered jump on landing). On the floor, down + jump is an ordinary jump, so holding down by accident never eats a jump.
+- **Side:** the held direction; otherwise the side the square already hangs over; otherwise the side the partner is walking away from, so it drops behind them; otherwise right, then left. Only sides with room count (the area beside the partner, from the top square's top down to the partner's bottom). With no room on either side, as in a 1-tile-wide shaft, nothing happens.
+- **Pass-through:** during the drop the two squares ignore each other: no collision, no standing on each other, and no carry or lift (the body's `passThrough` link). So the square slips diagonally off the corner straight away, instead of sliding along the top and catching on the edge. It moves at `dismountSpeed` relative to its partner.
+- **End:** the pass-through ends the moment the square is horizontally clear of its partner, so they can never be left overlapping. The square's speed is then set to match its partner's, so it drops straight down beside them instead of drifting on with the dismount speed. Without that, it landed 65.6 px away instead of beside its partner.
+- **Safety net:** if the square still hasn't cleared its partner after 30 steps (pinned against a wall the partner is walking toward), it is put back on top of its partner.
+- **Partner undisturbed:** from the step the drop starts, neither square counts as being on or carrying the other. So the partner below isn't blocked, lifted or slowed, and a jump it makes on the same step is an ordinary jump.
+- **Step order:** dismounts are decided for both players before anyone's movement or jump (`updatePlayers` in `src/gameplay/players.js`, shared by the game and the tests), so the result doesn't depend on which player is processed first.
+
+### Checks
+
+`test/dismount.test.js` checks these in a real physics world:
+
+| Check | Result |
+|---|---|
+| Down + jump on the partner | Lands on the floor beside the partner (32 to 37 px apart: clear, plus at most one step's travel) and never rises |
+| Jump held through the drop | No jump, now or on landing |
+| Side choice | Held direction, then the side it hangs over, then behind a walking partner, then a side with room. Against a wall it drops off the open side even with the wall side held. |
+| No room either side | Nothing happens, no jump |
+| Down + jump on the floor | Ordinary 80 px jump |
+| Pass-through | Already falling on the first step. Window of at most 10 steps (8 in practice). Never overlapping after it, never in terrain, lands flush. |
+| Partner walking the same way as the drop | Doesn't catch the square again |
+| Partner jumping as the square drops | Doesn't lift it |
+| Pinned against a wall by the walking partner | The window runs its full 30 steps, then the square is put back on top of its partner, not inside them |
+| Partner undisturbed (both orders of adding the squares) | A standing partner doesn't move at all. A walking partner moves exactly as a lone square with the same state and input would, on every step from the drop on. A jump on the drop step is an ordinary jump. |
+
+Before the fix in `stacking.js`, the partner was held to the carrying speed on the drop step (0.43 px behind where it would be alone), and a jump on that step was a 48 px carrying hop. The tests reproduced both, and fail again if the fix is removed.
+
+Browser checks in the running game:
+
+- **Real key presses:** S + W dropped player 1 off to the right, 34.1 px from player 2, and A held + S + W dropped off to the left, 34 px away. Neither rose above its starting height, and player 2 didn't move at all.
+- **Pass-through:** already falling on the first step (y 416 to 416.43), a window of 8 steps, no overlap after it, and player 2 unmoved.
+- **Partner undisturbed** (presses injected on exact steps): player 2 walking at the carrying speed (192 px/s) sped up on the drop step itself (234.7, then 256 px/s), and its jump on that step rose an ordinary 80.04 px.
+
+## Tuning
+
+These values were chosen to meet the targets above, but they haven't been playtested by people yet. To tune while playing:
+
+1. Run the game (`npm run dev`) and open the browser console.
+2. Change values, for example `stack.MOVEMENT.maxSpeed = 300`, `stack.MOVEMENT.stopTime = 0.12` or `stack.JUMP.height = 96`. Changes apply on the next physics step.
+3. Press `` ` `` to open the debug overlay. Its `move:` line shows the measured movement times and stopping distance, and its `jump:` line shows gravity and take-off speed, for the current values.
+4. Copy the values you like into `MOVEMENT` or `JUMP` in `src/config.js`, and run `npm test` to check the targets. Reloading the page discards console changes.
+
+Invalid values (for example a negative time) are ignored with a console warning, and the last valid settings stay in use.
+
+## Known limitations
+
+- **No wobble yet.** The top square rides perfectly still however sharply its partner starts, stops or turns. Wobbling and falling off is US-2.4 (P1).
+- **Not playtested.** The boost, carrying penalties and the no-coyote rule were chosen to keep the level-design steps above clean. Whether they feel good needs people playing; all of them can be tuned live (`stack.JUMP.partnerBoost`, `stack.JUMP.carryJumpScale`, `stack.MOVEMENT.carrySpeedScale`).

@@ -1,0 +1,81 @@
+// Test helper: simulates both players in a real World with the same player
+// control as the game (gameplay/players.js), each driven by a per-step input
+// script. It defines no tests; `node --test` loads every .js file under
+// test/, which is harmless here.
+import { JUMP, MOVEMENT, PHYSICS } from '../src/config.js';
+import { ActionState, neutralSample } from '../src/input/actions.js';
+import { createDismountState } from '../src/gameplay/dismount.js';
+import { createJumpState, jumpParams } from '../src/gameplay/jump.js';
+import { movementParams } from '../src/gameplay/movement.js';
+import { updatePlayers } from '../src/gameplay/players.js';
+import { TileMap } from '../src/physics/TileMap.js';
+import { World } from '../src/physics/World.js';
+import { createBody } from '../src/physics/Body.js';
+
+export const DT = 1 / PHYSICS.stepHz;
+export const TS = PHYSICS.tileSize;
+
+/**
+ * @param {string[]} lines tile map
+ * @param {{ x: number, y: number }[]} starts top-left of player 1 and 2, in
+ *   the order they are added to the world
+ * @param {(step: number, bodies) => ({ moveX?: number, jump?: boolean, down?: boolean } | undefined)[]} script
+ *   returns one input per player for each step
+ * @param {number} steps
+ * @param {object} [jumpFeel] defaults to JUMP
+ * @returns {{ world, bodies, states, players, history: { x, y, vx, vy, onGround, groundBody, rider, groundWasPartner, dismounting }[][] }}
+ *   history[step][player]; groundBody / rider are body indices, or null
+ */
+export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP) {
+  const p = jumpParams(jumpFeel, DT);
+  const m = movementParams(MOVEMENT);
+  const world = new World({
+    tileMap: TileMap.fromStrings(lines, TS),
+    gravity: p.gravity,
+    maxFallSpeed: p.maxFallSpeed,
+  });
+  const bodies = starts.map((s, i) => world.addBody(createBody({ ...s, id: i + 1 })));
+  const players = bodies.map((body) => ({
+    body,
+    actions: new ActionState(),
+    jumpState: createJumpState(),
+    dismountState: createDismountState(),
+  }));
+  const history = [];
+
+  for (let i = 0; i < steps; i++) {
+    const inputs = script(i, bodies) || [];
+    players.forEach((pl, k) => {
+      const input = inputs[k] || {};
+      pl.actions.update({
+        ...neutralSample(),
+        moveX: input.moveX || 0,
+        jump: Boolean(input.jump),
+        down: Boolean(input.down),
+      });
+    });
+    updatePlayers(players, world, m, p, DT);
+    world.step(DT);
+    history.push(
+      players.map(({ body: b, jumpState, dismountState }) => ({
+        x: b.x,
+        y: b.y,
+        vx: b.vx,
+        vy: b.vy,
+        onGround: b.onGround,
+        groundBody: b.groundBody ? bodies.indexOf(b.groundBody) : null,
+        rider: b.rider ? bodies.indexOf(b.rider) : null,
+        groundWasPartner: jumpState.groundWasPartner,
+        dismounting: dismountState.active,
+      })),
+    );
+  }
+  return { world, bodies, states: players.map((pl) => pl.jumpState), players, history };
+}
+
+/** True if any two bodies in a history entry overlap by more than `eps`. */
+export function overlapping([a, b], eps = 1e-6) {
+  return (
+    a.x + 32 - b.x > eps && b.x + 32 - a.x > eps && a.y + 32 - b.y > eps && b.y + 32 - a.y > eps
+  );
+}

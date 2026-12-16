@@ -1,0 +1,34 @@
+import Phaser from 'phaser';
+import { VIEW, PALETTES, MOVEMENT, JUMP } from './config.js';
+import { createServices } from './services.js';
+import { LobbyScene } from './scenes/LobbyScene.js';
+import { GameScene } from './scenes/GameScene.js';
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: VIEW.width,
+  height: VIEW.height,
+  // Default palette; scenes apply the player's chosen palette on start.
+  backgroundColor: PALETTES[0].background,
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  // Phaser's built-in physics is intentionally not used: the game runs its
+  // own deterministic fixed-step physics (US-7.1).
+  // The first scene starts automatically: the lobby (?play skips to the game).
+  scene: [LobbyScene, GameScene],
+});
+
+// Shared by every scene: the input manager (the lobby's slots carry into the
+// game) and the palette store.
+const services = createServices();
+game.registry.set('playerInput', services.playerInput);
+game.registry.set('palettes', services.palettes);
+
+// Exposed for debugging from the browser console.
+window.game = game;
+// Live tuning, e.g. `stack.MOVEMENT.maxSpeed = 300` or `stack.JUMP.height = 96`.
+// Applies immediately; reload to go back to the values in config.js.
+window.stack = { MOVEMENT, JUMP };

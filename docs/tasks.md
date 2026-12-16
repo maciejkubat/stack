@@ -1,0 +1,205 @@
+# Stack: Task Breakdown
+
+Tasks derived from [user-stories.md](user-stories.md). Each task is small enough to finish in one sitting (roughly 1 to 4 hours). Priorities match the stories: **P0** prototype, **P1** complete game, **P2** polish.
+
+Task IDs use the form `T-<story>.<n>`. Tasks marked *(dep: ...)* depend on earlier tasks.
+
+The game is for exactly two players, so a stack is at most two squares: one on top, one carrying.
+
+---
+
+## Phase 0: Foundations (P0)
+
+### US-7.1 Deterministic physics
+- [x] T-7.1.1 Set up the project, engine or framework, and a window with a main loop.
+- [x] T-7.1.2 Implement a fixed-timestep update loop, decoupled from rendering.
+- [x] T-7.1.3 Implement an axis-aligned box collision system against static tiles.
+- [x] T-7.1.4 Implement box-vs-box collision between squares, with no overlap.
+- [x] T-7.1.5 Add a debug overlay to draw collision boxes and show step timing.
+
+### US-7.2 Input abstraction
+- [x] T-7.2.1 Define player actions: move axis, jump, down, restart, pause.
+- [x] T-7.2.2 Implement gamepad polling and map it to actions, per device.
+- [x] T-7.2.3 Implement keyboard mapping to the same actions, as two independent keyboard halves.
+- [x] T-7.2.4 Add a device-to-player assignment table for player 1 and player 2.
+
+### US-5.1 Minimal visual style
+- [x] T-5.1.1 Choose a palette (background, terrain, 2 contrasting player colors, exit).
+- [x] T-5.1.2 Render terrain tiles and squares as flat rectangles.
+
+---
+
+## Phase 1: Core Gameplay Prototype (P0)
+
+### US-1.1 Move my square
+- [x] T-1.1.1 Horizontal movement with acceleration and deceleration. *(dep: 7.1.3, 7.2.2)*
+- [x] T-1.1.2 Tune movement constants and expose them in one config file.
+
+### US-1.2 Jump
+- [x] T-1.2.1 Gravity and a ground check.
+- [x] T-1.2.2 Basic jump on button press.
+- [x] T-1.2.3 Variable jump height (cut velocity on early release).
+- [x] T-1.2.4 Coyote time.
+- [x] T-1.2.5 Jump input buffering.
+
+### US-1.3 Land on my partner
+- [x] T-1.3.1 Treat the partner beneath as ground for the grounded check. *(dep: 7.1.4)*
+- [x] T-1.3.2 Carry the top square horizontally with the bottom one.
+- [x] T-1.3.3 Update the bottom square before the top one, so a falling stack stays together.
+- [x] T-1.3.4 Test: the two squares stacked, resting and moving, with no jitter or sinking.
+
+### US-2.1 Top square jumps higher
+- [x] T-2.1.1 Detect when a square is standing on its partner.
+- [x] T-2.1.2 Apply the boosted jump when jumping off the partner, and expose the multiplier in config.
+
+### US-2.2 Bottom square carries its partner
+- [x] T-2.2.1 Detect when a square is carrying its partner.
+- [x] T-2.2.2 Apply the carry speed and jump penalties, and expose them in config.
+- [x] T-2.2.3 Let the bottom square jump while carrying, lifting the top square with it. (Found in US-1.3: the bottom square's jump is currently blocked by its rider and rises 0 px.)
+
+### US-2.3 Dismount
+- [x] T-2.3.1 Down plus jump drops the top square off its partner.
+- [x] T-2.3.2 Add a short ignore-collision window so it falls through cleanly. (Built as dropping off to the side: falling straight through a same-size partner would leave the squares overlapping on the floor. The window ends as soon as the square is clear; see docs/movement.md.)
+- [x] T-2.3.3 Make sure the bottom square is not nudged by a dismount.
+
+### US-3.1 Join the game
+- [x] T-3.1.1 Build a lobby scene with two player slots and "press any button to join".
+- [x] T-3.1.2 Assign each slot its color and marker.
+- [x] T-3.1.3 Support leaving a slot, and start when both slots are filled.
+
+### US-3.2 Shared keyboard
+- [x] T-3.2.1 Define two keyboard layouts (WASD side and arrow-keys side) with no shared keys.
+- [x] T-3.2.2 Allow joining a lobby slot with either keyboard half.
+- [x] T-3.2.3 Check that both players can hold keys at the same time without lost input (keyboard ghosting): software tested with every bound key held at once, and a live key test in the lobby for checking real keyboards.
+- [ ] T-3.2.4 Hands-on ghosting check on real keyboards (at least one laptop and one desktop keyboard), using the lobby key test and the combinations in docs/input.md.
+
+---
+
+## Phase 2: Levels and Flow (P0)
+
+### US-7.3 Level format (needed early, so it is pulled forward from P1)
+- [x] T-7.3.1 Define a text/JSON tilemap format (walls, 2 spawns, exit, checkpoints).
+- [x] T-7.3.2 Write a loader that builds the level from a file.
+- [x] T-7.3.3 Validate levels on load, with clear errors for malformed files (for example, not exactly 2 spawns).
+
+### US-4.2 Gaps and ledges
+- [ ] T-4.2.1 Author a test level with a high wall that needs a stack.
+- [ ] T-4.2.2 Author a test level with a wide gap.
+- [ ] T-4.2.3 Author a test level with a low ceiling.
+
+### US-4.1 Reach the exit together
+- [ ] T-4.1.1 Implement the exit zone trigger.
+- [ ] T-4.1.2 Track which squares are inside, and win when both are.
+- [ ] T-4.1.3 Render progress ("1 of 2") on the exit.
+
+### US-4.4 Restart and checkpoints
+- [ ] T-4.4.1 Instant level reset on restart.
+- [ ] T-4.4.2 Hold-to-restart with a progress indicator.
+- [ ] T-4.4.3 Kill zone for falling below the level, with respawn.
+- [ ] T-4.4.4 Checkpoint tiles that save the respawn point.
+
+### US-5.3 Camera
+- [ ] T-5.3.1 Compute a bounding box around both squares.
+- [ ] T-5.3.2 Smooth pan and zoom to fit, with a minimum and maximum zoom.
+- [ ] T-5.3.3 Clamp the camera to the level bounds.
+
+### US-6.1 Title and lobby
+- [ ] T-6.1.1 Title screen with a single "start" prompt.
+- [ ] T-6.1.2 Scene flow: title, lobby, level, back.
+- [ ] T-6.1.3 Check that launch to level takes 3 presses or fewer.
+
+**Milestone A: Playable prototype.** Two players, on gamepads or a shared keyboard, can stack, reach the exit in a test level, and restart.
+
+---
+
+## Phase 3: Complete Game (P1)
+
+### US-2.4 Stack stability
+- [ ] T-2.4.1 Track the top square's lean from the bottom square's acceleration.
+- [ ] T-2.4.2 Render the tilt visually.
+- [ ] T-2.4.3 Add a warning cue (color pulse or shake) near the threshold.
+- [ ] T-2.4.4 Make the top square fall off past the threshold, with a separating impulse.
+- [ ] T-2.4.5 Playtest and tune so it is fair.
+
+### US-3.3 Levels need both players
+- [ ] T-3.3.1 Review every level to check that one player cannot finish it alone.
+- [ ] T-3.3.2 Make sure later levels require swapping who is on top at least once.
+
+### US-4.5 Hazards
+- [ ] T-4.5.1 Spikes (kill and respawn).
+- [ ] T-4.5.2 Moving platforms (carry squares on top).
+- [ ] T-4.5.3 Pressure buttons and doors.
+- [ ] T-4.5.4 Add the hazards to the level format and validate.
+
+### US-4.3 Level progression
+- [ ] T-4.3.1 Define the level order list.
+- [ ] T-4.3.2 Author levels 1 to 5 (tutorial: move, stack, carry, dismount, swap).
+- [ ] T-4.3.3 Author levels 6 to 10 (hazards and doors).
+- [ ] T-4.3.4 Author levels 11 to 15 (wobble and combined challenges).
+- [ ] T-4.3.5 Save and load progress to a local file.
+
+### US-4.6 Level select
+- [ ] T-4.6.1 Build a grid screen showing the locked and unlocked levels.
+- [ ] T-4.6.2 Launch the selected level and return to the grid.
+
+### US-5.2 Feedback
+- [ ] T-5.2.1 Squash and stretch on jump and land.
+- [ ] T-5.2.2 Sound effects: jump, land, stack, fall off, win.
+- [ ] T-5.2.3 Screen shake on falling off.
+
+### US-5.5 Accessibility
+- [ ] T-5.5.1 Add a unique pattern or icon to each of the two squares.
+- [ ] T-5.5.2 Build a remappable controls screen.
+- [ ] T-5.5.3 Persist control settings.
+
+### US-6.2 Pause
+- [ ] T-6.2.1 Pause menu (resume, restart, quit), openable by either player.
+- [ ] T-6.2.2 Freeze the simulation and input to gameplay while paused.
+
+### US-6.3 Level complete screen
+- [ ] T-6.3.1 Track the time and restart count per level.
+- [ ] T-6.3.2 Show the summary and a "next level" prompt.
+
+**Milestone B: Complete game.** 15 levels, hazards, stability, menus, accessibility, and saved progress.
+
+---
+
+## Phase 4: Polish (P2)
+
+### US-2.5 Differentiated square sizes
+- [ ] T-2.5.1 Add size as a per-player property (collider, speed, jump).
+- [ ] T-2.5.2 Add a size selection to the lobby, so the two players pick different sizes.
+- [ ] T-2.5.3 Rebalance the levels, and add levels that use sizes.
+
+### US-3.4 Controller disconnect
+- [ ] T-3.4.1 Detect a gamepad disconnecting mid-level.
+- [ ] T-3.4.2 Pause and show which player needs to reconnect.
+- [ ] T-3.4.3 Resume when that player reconnects or presses a button on another free device.
+
+### US-5.4 Audio
+- [ ] T-5.4.1 Compose or source a quiet looping base track.
+- [ ] T-5.4.2 Add a musical layer per player that harmonizes when stacked, with a crossfade.
+
+### US-5.6 Palette choice (built early, on request)
+- [x] T-5.6.1 Design three more palettes (one light) that pass the palette criteria, and check every palette in the tests.
+- [x] T-5.6.2 Cycle palettes by clicking the palette label or pressing C, and recolor the whole game.
+- [x] T-5.6.3 Remember the chosen palette between sessions.
+- [x] T-5.6.4 Draw player labels in the UI text color with a player-color swatch, so labels meet text contrast in every palette.
+
+### US-7.4 Build and distribution
+- [ ] T-7.4.1 Script a one-command desktop build.
+- [ ] T-7.4.2 Optional: a web build.
+- [ ] T-7.4.3 Write a README with controls and build steps.
+
+**Milestone C: Release candidate.**
+
+---
+
+## Notes
+
+- **Two players only:** with at most two squares in a stack, the original "stack depth" and "load" tasks became simple on-top and carrying checks. The 2 to 4 player scaling and drop-in/drop-out work was replaced by "levels need both players" (US-3.3) and controller disconnect handling (US-3.4).
+- **Keyboard promoted to P0:** a shared keyboard is a main way to play a two-player couch game, so US-3.2 moved from P1 to the prototype.
+- **Pulled forward:** US-7.3 (level format) is a P1 story but is scheduled in Phase 2, because the prototype's levels depend on it.
+- **Riskiest tasks:** T-1.3.2 to T-1.3.4 (carrying through stacked collisions) and T-2.4.x (wobble and falling off). Prototype these early, since the rest of the game relies on stacking feeling right.
+- **Joining (resolved):** the temporary join rule from US-7.2 (both players on the keyboard, a gamepad taking over a slot) was replaced by the lobby (US-3.1). A button already held when a device joins, or when the game starts, only counts once released and pressed again, so the press used to join can no longer leak through as a jump.
+- **Engine:** Phaser 3 for rendering, input, and scenes, with custom deterministic physics in `src/physics/` (US-7.1). Phaser's built-in physics is not used.

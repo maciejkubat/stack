@@ -1,0 +1,102 @@
+// Central place for tunable constants. Physics code reads from here so
+// behavior can be tuned without touching logic.
+
+export const VIEW = {
+  width: 960,
+  height: 540,
+};
+
+export const PHYSICS = {
+  stepHz: 60,
+  // Catch-up cap per rendered frame; beyond this, time is dropped.
+  maxStepsPerFrame: 5,
+  tileSize: 32,
+  // Gravity and fall speed come from JUMP below.
+};
+
+// Horizontal movement (US-1.1), described by how it should feel; the
+// accelerations are derived from these (movementParams in gameplay/movement.js).
+// test/movementFeel.test.js checks the feel targets in docs/movement.md.
+// Tune live in the browser console: `stack.MOVEMENT.maxSpeed = 300`.
+export const MOVEMENT = {
+  maxSpeed: 256, // px/s: 8 tiles a second
+  timeToMaxSpeed: 0.1, // s: standing to full speed on the ground
+  stopTime: 0.08, // s: full speed to standing on the ground, after letting go
+  turnTime: 0.06, // s: cancelling full speed by pushing the other way
+  airControl: 0.6, // air acceleration as a fraction of ground acceleration
+  airStopTime: 0.35, // s: full speed to standing in the air (keeps momentum)
+  carrySpeedScale: 0.75, // top speed while carrying your partner (US-2.2): 192 px/s
+  dismountSpeed: 256, // px/s sideways, relative to the partner, when dropping off them (US-2.3)
+};
+
+// Jumping and gravity (US-1.2), described by how the jump should feel; gravity
+// and the jump speed are derived from these (jumpParams in gameplay/jump.js).
+// test/jumpFeel.test.js checks the targets in docs/movement.md.
+// Tune live in the browser console: `stack.JUMP.height = 96`.
+export const JUMP = {
+  height: 80, // px: clears a 2-tile wall (64 px) but not a 3-tile one (96 px)
+  minHeight: 40, // px: a tap (released straight away); clears a 1-tile step
+  timeToApex: 0.32, // s: from the ground to the top of a full jump
+  fallGravityScale: 1.6, // gravity multiplier while falling (snappier landings)
+  maxFallSpeed: 900, // px/s
+  coyoteTime: 0.1, // s: can still jump this long after walking off a ledge
+  bufferTime: 0.1, // s: a jump pressed this long before landing still happens
+  // Jump height multiplier when jumping off your partner (US-2.1). From on top
+  // (32 px up) a 1.5x full jump reaches 152 px: clears a 4-tile wall (128 px)
+  // but not a 5-tile one (160 px).
+  partnerBoost: 1.5,
+  // Jump height multiplier while carrying your partner (US-2.2): 48 px, enough
+  // to hop a 1-tile step with your partner aboard but not a 2-tile wall. A
+  // fixed hop (no variable height), or a tap would fling the partner upward.
+  carryJumpScale: 0.6,
+};
+
+// Lobby (US-3.1): once both players have joined, the game starts after this
+// countdown; either player can still leave to cancel it.
+export const LOBBY = {
+  startDelay: 1.5, // s
+};
+
+// Each player's marker shape (US-3.1), so players can be told apart without
+// color: player 1, player 2. Drawn by render/markers.js.
+export const PLAYER_MARKERS = ['circle', 'triangle'];
+
+// The game palettes (US-5.1). Players cycle through them in game; the first
+// is the default. Game code must not use any other color, and every palette
+// must pass the contrast and color-blindness criteria in docs/palette.md
+// (checked by test/palette.test.js).
+export const PALETTES = [
+  {
+    name: 'Night',
+    background: 0x0b0c0f,
+    terrain: 0x5a6170,
+    // Player 1, player 2.
+    players: [0xffc53d, 0x6ec6ff],
+    exit: 0xf5f3ee,
+    text: 0xe6e6e6,
+  },
+  {
+    name: 'Paper',
+    background: 0xf4f1ea,
+    terrain: 0x1a1c21,
+    players: [0xe8590c, 0x1971c2],
+    exit: 0x8a8178,
+    text: 0x1a1c21,
+  },
+  {
+    name: 'Forest',
+    background: 0x0a120f,
+    terrain: 0x4c6a5c,
+    players: [0xffb86b, 0x7cc8ff],
+    exit: 0xf3f6ee,
+    text: 0xe3ebe6,
+  },
+  {
+    name: 'Dusk',
+    background: 0x120e1a,
+    terrain: 0x6a5f82,
+    players: [0xffc46b, 0x8ec5ff],
+    exit: 0xf7f7f2,
+    text: 0xece6f5,
+  },
+];
