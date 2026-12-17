@@ -57,7 +57,7 @@ New files in `levels/` are picked up automatically (`src/levels/index.js` bundle
 
 ## Level order and completing a level
 
-The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: 01 Move, 02 Stack, 03 Carry, 04 Dismount, 05 Swap, 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split, 11 Wobble, 12 Ferry, 13 Switchback, 14 Tower and 15 Finale. Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order. Progress is saved between sessions by `ProgressStore`; the run resumes at the first uncompleted level.
+The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: 01 Move, 02 Stack, 03 Carry, 04 Dismount, 05 Swap, 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split, 11 Wobble, 12 Ferry, 13 Switchback, 14 Tower, 15 Crossroads, then levels 16-30 (below). Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order. Progress is saved between sessions by `ProgressStore`; the run resumes at the first uncompleted level.
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
 - **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows the level-complete screen (US-6.3): the level name, `time: ...` and `restarts: ...`, and a prompt with the next level's name. Press jump (`W` / `↑` / gamepad A), pause (`Enter` / `Esc` / Start) or click to continue; the next level starts only after that confirmation.
@@ -188,20 +188,46 @@ A gap of exactly one tile in height lets one square through but scrapes a top sq
 | 12 | `12-ferry.json` | Ferry | 50 × 20: four moving platforms, a low tunnel and island spikes. |
 | 13 | `13-switchback.json` | Switchback | 48 × 22: spikes, button/door split, then restack to boost and pull up a 4-tile wall. |
 | 14 | `14-tower.json` | Tower | 46 × 25: spikes, a vertical platform, mid-ledge spikes, second vertical platform to the exit. |
-| 15 | `15-finale.json` | Finale | 50 × 25: spikes, platform pit, button/door split, then wall boost and pull-up. |
+| 15 | `15-crossroads.json` | Crossroads | 50 × 25: spikes, platform pit, button/door split, then wall boost and pull-up. (Called Finale until levels 16-30 were added.) |
 
 Levels 1–5 are the 30 × 16 tutorial levels. Levels 6–15 are larger and multi-stage, so the scripted-solution tests run them with a larger step budget.
 
-All 15 level files are in `LEVEL_ORDER`; progress is saved by `ProgressStore` (`src/levels/ProgressStore.js`) in local storage as JSON, and the run resumes at the first uncompleted level.
+All level files are in `LEVEL_ORDER`; progress is saved by `ProgressStore` (`src/levels/ProgressStore.js`) in local storage as JSON, and the run resumes at the first uncompleted level.
+
+## Levels 16-30: Heights
+
+Fifteen more levels after the first fifteen: bigger (52-60 tiles wide, 24-30 tall, every one larger than any of levels 1-15), built vertically from floating ledges to jump between, moving platforms and lifts, with spikes, buttons and doors, boosts and pull-ups, and checkpoints. They get harder level by level: longer routes, narrower ledges, faster platforms, bottomless drops, and more mechanics combined, ending with the Finale. Level 15 was renamed from Finale to **Crossroads** (`15-crossroads.json`; saved progress under the old name carries over, `RENAMED_LEVELS` in `src/levels/ProgressStore.js`).
+
+| # | File | Name | Size | What it asks of the pair |
+|---|---|---|---|---|
+| 16 | `16-ascent.json` | Ascent | 54 × 26 | A staircase of floating ledges up to a moving platform, then a drop to the exit. Falls land on the floor. |
+| 17 | `17-stepping-stones.json` | Stepping Stones | 54 × 24 | Narrow stones over a bottomless pit, climbing, dropping and climbing again; a spike at the start. |
+| 18 | `18-lift-off.json` | Lift Off | 54 × 28 | Ledges up to the first lift, a moving platform high over the void, then drops to the exit. |
+| 19 | `19-overhang.json` | Overhang | 56 × 26 | Ledges up to a 4-tile wall at height (boost and pull up), a platform off its top, a spiked ledge, a climb to the exit. |
+| 20 | `20-shuttle-run.json` | Shuttle Run | 56 × 26 | Two faster platforms at different heights, a spiked island and a two-ledge climb between, over the void. |
+| 21 | `21-zigzag.json` | Zigzag | 54 × 30 | Switchbacks: nine ledges right and up, then back left and up, over a spiked floor to an exit high above the start. |
+| 22 | `22-relay-heights.json` | Relay Heights | 56 × 28 | A low button lets one through the door, a high button (after a climb over spikes) lets the other follow, then boost up a wall. |
+| 23 | `23-lift-shaft.json` | Lift Shaft | 56 × 30 | Two lifts chained up the level, a spiked ledge and a climb between, a spiked top ledge. |
+| 24 | `24-canopy.json` | Canopy | 58 × 28 | Starting high: two platforms (the second faster) over the void, a spiked island and a climb, then a stepped descent. |
+| 25 | `25-spire.json` | Spire | 56 × 30 | Boost up a wall, climb, take a lift, boost up a second wall with the roles swapped, hop to the exit. |
+| 26 | `26-crosswinds.json` | Crosswinds | 60 × 26 | Fast platforms (3 s round trips): a climb, a fast platform at height, a spiked island, a drop to the exit pillar. |
+| 27 | `27-machinery.json` | Machinery | 58 × 30 | A button relay through the door with each player taking the lift up alone in turn, a platform, a boost up the wall. |
+| 28 | `28-freight.json` | Freight | 60 × 28 | Start stacked: carry the partner up three steps, drop off at a low tunnel and crawl through, a platform, a lift, a spiked top ledge. |
+| 29 | `29-summit.json` | Summit | 60 × 30 | Bottom-left to top-right: ledges over spikes, a boost, a fast platform, a lift, a spiked ledge and a last boost onto the summit. |
+| 30 | `30-finale.json` | Finale | 60 × 30 | Everything: a button relay and lifts in turn, a fast platform, a boost, then a switchback climb back left to the exit high above the start. |
+
+Their scripted solutions are written as step-by-step plans in `test/planSolvers.js` (walk, hop, ride, lift, boost, press a button, drop off), from the building blocks in `test/solverKit.js`; `test/progress.test.js` plays every one in the real physics, without dying. `test/newLevels.test.js` checks the brief: every new level is bigger than any of levels 1-15; every one is played on at least 4 heights spread over at least 4 tiles (most old levels are played on one); most have moving platforms or lifts; and the last five are bigger, more vertical and take longer than the first five, with the Finale the longest. Replaying the recorded solutions of levels 16, 23 and 30 as key presses in the browser completed them on exactly the same step as in Node.
+
+Design rules the levels keep, found while building them: no stopping place right beside a spike or an edge; when rising, gaps of at most 2 tiles (3 is the physical limit, too tight to be fair); near hazards the players move one at a time; lifts are 3 tiles wide and stop a tile above their arrival ledge, so riders can step off before it sinks; nothing overhead in a jump's path.
 
 ## Level select (US-4.6)
 
-Open the level grid from the title or lobby with **L** or by clicking the `level select: L` label. The grid (`src/scenes/LevelSelectScene.js`, rules in `src/levels/LevelSelect.js`) shows all 15 levels in a 5 × 3 layout:
+Open the level grid from the title or lobby with **L** or by clicking the `level select: L` label. The grid (`src/scenes/LevelSelectScene.js`, rules in `src/levels/LevelSelect.js`) shows the levels in pages of 5 × 3, so 30 levels make two pages; the page shown is the one with the selected level, with `page 1 / 2` above the grid and arrows beside it:
 
 - **Locked** levels have a terrain-colored border, a padlock and a `locked` label; they can be highlighted but not launched.
 - **Unlocked** levels have an exit-colored border and `open`; **completed** levels also show a filled bar and `completed`.
 - The selected cell has a thick exit-colored border and corner marks; the line below the grid names it and its state, or says it is locked.
 
-Controls: `← →` / `A D` or stick/d-pad left/right choose (wrapping through the list); `S` / `↓` down moves a row; jump (`W`, `↑`, gamepad A) or `Enter` / `Space` / clicking an unlocked cell launches; `Esc` / `Backspace` / gamepad Back or Start returns to the title or lobby where the grid was opened; `C` or clicking the palette label changes palette. Launching fills any empty player slots with free keyboard halves without replacing assigned gamepads.
+Controls: `← →` / `A D` or stick/d-pad left/right choose (wrapping through the whole list, so moving on from the last level of a page shows the next page); `Q` / `E`, `Page Up` / `Page Down` or clicking the arrows beside the grid change page, keeping the place on the grid; `S` / `↓` down moves a row; jump (`W`, `↑`, gamepad A) or `Enter` / `Space` / clicking an unlocked cell launches; `Esc` / `Backspace` / gamepad Back or Start returns to the title or lobby where the grid was opened; `C` or clicking the palette label changes palette. Launching fills any empty player slots with free keyboard halves without replacing assigned gamepads.
 
-Completing a level launched from the grid saves progress/unlocks the next level and shows the complete screen with a prompt to return to level select (US-6.3); quitting via the pause menu (US-6.2) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, locked launch refusal and slot filling.
+Completing a level launched from the grid saves progress/unlocks the next level and shows the complete screen with a prompt to return to level select (US-6.3); quitting via the pause menu (US-6.2) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, pages (15 a page, moving on across a page, changing page, up and down staying on the page), locked launch refusal and slot filling. Browser check: `?levels` showed `page 1 / 2` with levels 1-15; `E` showed page 2 with levels 16-30; the left arrow went back; `→` from level 15 showed page 2 with level 16 selected.

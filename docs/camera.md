@@ -21,7 +21,7 @@ Each frame (`frameView`):
 1. **The box (T-5.3.1):** the smallest rectangle around both squares, as drawn.
 2. **The zoom (T-5.3.2):** the zoom that fits the box with padding around it: 160 px to the sides and 96 px above and below (`CAMERA.padding`), so you can see where you're going. It is limited:
    - never closer than **1:1** (`maxZoom`), so squares are never blown up past their 32 px;
-   - never further out than **0.6** (`minZoom`), where squares are 19 px, the smallest that still reads clearly;
+   - never further out than **0.5** (`minZoom`), where squares are 16 px (crisp, since the game renders at the screen's full resolution);
    - never further out than it takes to show the whole level, since zooming out past that would only show more empty space.
 3. **Clamped to the level (T-5.3.3):** the view is moved so nothing outside the level shows. If the level is smaller than the screen along one axis, the level is centred along it.
 
@@ -33,7 +33,7 @@ The camera only affects drawing. It follows the drawn positions and the frame ti
 
 ## The readable limit
 
-**Levels fit within a limit that keeps squares readable:** every level must fit on screen at the minimum zoom, so the camera can always show both squares wherever they are. That is at most **50 × 25 tiles** (`MAX_LEVEL_TILES` in `src/levels/format.js`, worked out from the screen size and `minZoom`), and `validateLevel` rejects bigger maps. Levels 1–5 are 30 × 16 tutorial rooms. Levels 6–15 are larger (44–50 tiles wide, 18–25 tall; the Finale is the full 50 × 25), so the camera pans and zooms out to keep both squares framed as they cross them.
+**Levels fit within a limit that keeps squares readable:** every level must fit on screen at the minimum zoom, so the camera can always show both squares wherever they are. That is at most **60 × 30 tiles** (`MAX_LEVEL_TILES` in `src/levels/format.js`, worked out from the screen size and `minZoom`), and `validateLevel` rejects bigger maps. (It was 50 × 25 at a minimum zoom of 0.6; it was raised to make room for the bigger levels 16-30.) Levels 1–5 are 30 × 16 tutorial rooms. Levels 6–15 are larger (44–50 tiles wide, 18–25 tall), and levels 16–30 larger still (52–60 wide, 24–30 tall; Summit and the Finale are the full 60 × 30), so the camera pans and zooms out to keep both squares framed as they cross them.
 
 ## Crisp drawing at any zoom
 
@@ -52,7 +52,7 @@ On HiDPI displays (for example Chrome on macOS with a Retina screen), a 960 × 5
 - **Clamping:** nothing outside the level shows, even with squares in the corners.
 - **Easing:** frame-rate independent smoothing that settles on the target and lands on it exactly.
 - **Keeping both in view:** both squares stay on screen through a cross-level teleport and a full-speed fall. Without `keepInView`, the fall test fails by 11 px.
-- **The size limit:** 50 × 25 tiles. `test/validateLevel.test.js` checks that the validator rejects 51 × 25 and 50 × 26.
+- **The size limit:** 60 × 30 tiles. `test/validateLevel.test.js` checks that the validator rejects 61 × 30 and 60 × 31.
 
 Browser checks (Big, Night palette, play area sampled between the bars):
 

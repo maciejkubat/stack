@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { RENDER_SCALE, VIEW } from '../config.js';
 import { LEVEL_FILES } from '../levels/index.js';
 import { LEVEL_ORDER } from '../levels/progress.js';
-import { SELECT_COLUMNS, LevelSelect } from '../levels/LevelSelect.js';
+import { SELECT_COLUMNS, SELECT_ROWS, LevelSelect } from '../levels/LevelSelect.js';
 import { cssColor } from '../render/color.js';
 
 // resolution renders the text canvas at the backing-store density so it stays
@@ -19,11 +19,16 @@ const GRID = {
 const GRID_W = SELECT_COLUMNS * GRID.cellW + (SELECT_COLUMNS - 1) * GRID.gapX;
 const GRID_X = (VIEW.width - GRID_W) / 2;
 
-// The level select grid (US-4.6): 5 columns x 3 rows of all 15 levels.
-// Locked levels show a padlock and cannot be launched; completed levels show
-// a filled bar. Arrow keys / A D (or a gamepad stick/d-pad) choose, jump /
-// Enter / Space / click play, Esc / Backspace / gamepad Back or Start goes
-// back, and C (or clicking the palette label) cycles palettes.
+const PAGE_SIZE = SELECT_COLUMNS * SELECT_ROWS;
+const GRID_MID_Y = GRID.top + (SELECT_ROWS * (GRID.cellH + GRID.gapY) - GRID.gapY) / 2;
+
+// The level select grid (US-4.6): pages of 5 columns x 3 rows. Locked levels
+// show a padlock and cannot be launched; completed levels show a filled bar.
+// Arrow keys / A D (or a gamepad stick/d-pad) choose, running on to the next
+// or previous page at the ends; Q / E, Page Up / Page Down or the arrows
+// beside the grid change page. Jump / Enter / Space / click play, Esc /
+// Backspace / gamepad Back or Start goes back, and C (or clicking the palette
+// label) cycles palettes.
 export class LevelSelectScene extends Phaser.Scene {
   constructor() {
     super('LevelSelectScene');
@@ -53,6 +58,16 @@ export class LevelSelectScene extends Phaser.Scene {
         .text(VIEW.width / 2, 80, 'choose an unlocked level', { ...TEXT, fontSize: '13px' })
         .setOrigin(0.5, 0),
     ];
+    this.pageLabel = this.add.text(VIEW.width / 2, 96, '', { ...TEXT, fontSize: '12px' }).setOrigin(0.5, 0);
+    const arrow = (x, label, delta) =>
+      this.add
+        .text(x, GRID_MID_Y, label, { ...TEXT, fontSize: '28px' })
+        .setOrigin(0.5, 0.5)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => this.changePage(delta));
+    this.prevArrow = arrow(GRID_X / 2, '◀', -1);
+    this.nextArrow = arrow(VIEW.width - GRID_X / 2, '▶', 1);
+    this.texts.push(this.pageLabel, this.prevArrow, this.nextArrow);
 
     this.gridGraphics = this.add.graphics();
     this.cells = this.createCells();
@@ -63,7 +78,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         VIEW.width / 2,
         464,
-        '← → / A D: choose    jump W ↑ A / Enter / click: play    Esc / Backspace: back    C: palette    M: music',
+        '← → / A D: choose    Q E / PgUp PgDn: page    jump W ↑ A / Enter / click: play    Esc / Backspace: back    C: palette    M: music',
         { ...TEXT, fontSize: '11px' },
       )
       .setOrigin(0.5, 0);
@@ -86,6 +101,10 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-BACKSPACE', () => this.back());
     this.input.keyboard.on('keydown-C', () => this.palettes.next());
     this.input.keyboard.on('keydown-M', () => this.toggleMusic());
+    this.input.keyboard.on('keydown-Q', () => this.changePage(-1));
+    this.input.keyboard.on('keydown-E', () => this.changePage(1));
+    this.input.keyboard.on('keydown-PAGE_UP', () => this.changePage(-1));
+    this.input.keyboard.on('keydown-PAGE_DOWN', () => this.changePage(1));
 
     this.applyPalette(this.palettes.current);
     const unsubscribe = this.palettes.onChange((p) => this.applyPalette(p));
@@ -98,9 +117,11 @@ export class LevelSelectScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** Where a level's cell is drawn, on its page. */
   cellPos(index) {
-    const row = Math.floor(index / SELECT_COLUMNS);
-    const col = index % SELECT_COLUMNS;
+    const onPage = index % PAGE_SIZE;
+    const row = Math.floor(onPage / SELECT_COLUMNS);
+    const col = onPage % SELECT_COLUMNS;
     return {
       x: GRID_X + col * (GRID.cellW + GRID.gapX),
       y: GRID.top + row * (GRID.cellH + GRID.gapY),
@@ -131,7 +152,7 @@ export class LevelSelectScene extends Phaser.Scene {
         this.refresh();
         if (this.state.canPlay()) this.launch();
       });
-      return { index, x, y, nameText, stateText };
+      return { index, x, y, nameText, stateText, zone };
     });
   }
 
@@ -154,13 +175,30 @@ export class LevelSelectScene extends Phaser.Scene {
     this.updateMusicLabel();
   }
 
+  changePage(delta) {
+    if (this.done) return;
+    this.state.changePage(delta);
+    this.refresh();
+  }
+
   refresh() {
     if (!this.palette) return;
     const palette = this.palette;
     const g = this.gridGraphics;
     g.clear();
+    const page = this.state.page;
+    const pages = this.state.pageCount;
+    this.pageLabel.setText(pages > 1 ? `page ${page + 1} / ${pages}` : '');
+    this.prevArrow.setVisible(pages > 1);
+    this.nextArrow.setVisible(pages > 1);
     for (const cell of this.cells) {
       const info = this.state.cells[cell.index];
+      // Only the current page is shown (and clickable).
+      const shown = info.page === page;
+      cell.nameText.setVisible(shown);
+      cell.stateText.setVisible(shown);
+      if (cell.zone.input) cell.zone.input.enabled = shown;
+      if (!shown) continue;
       const { x, y } = cell;
       const w = GRID.cellW;
       const h = GRID.cellH;

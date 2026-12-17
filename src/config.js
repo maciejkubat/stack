@@ -40,10 +40,11 @@ export const CAMERA = {
   padding: { x: 160, y: 96 }, // px
   // Never closer than 1:1 (squares at their full 32 px)...
   maxZoom: 1,
-  // ...and never further out than this, where squares are 19 px: the smallest
-  // that still reads clearly. It also limits the level size: every level
-  // must fit on screen at this zoom (checked by validateLevel).
-  minZoom: 0.6,
+  // ...and never further out than this, where squares are 16 px (crisp, as
+  // the game renders at the screen's full resolution). It also limits the
+  // level size: every level must fit on screen at this zoom, at most 60 × 30
+  // tiles (checked by validateLevel).
+  minZoom: 0.5,
   // Smoothing: how quickly the camera catches up (time constants: about 63%
   // of the way there after this long, 95% after three times it).
   panTime: 0.12, // s

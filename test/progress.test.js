@@ -1,4 +1,4 @@
-// US-4.1, US-4.3: winning a level, moving on, and the 15-level order.
+// US-4.1, US-4.3: winning a level, moving on, and the level order.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVEL_ORDER, nextLevel, isInExit, countInExit, isLevelComplete } from '../src/levels/progress.js';
@@ -42,9 +42,9 @@ test('every progression level has a scripted solution, and is completed only whe
   }
 });
 
-test('the 15-level order: every level file is called, no repeats, and nextLevel walks it', () => {
+test('the 30-level order: every level file is called, no repeats, and nextLevel walks it', () => {
   const files = levelNames().sort();
-  assert.equal(LEVEL_ORDER.length, 15, 'US-4.3 needs 15 levels');
+  assert.equal(LEVEL_ORDER.length, 30, '15 progression levels (US-4.3) and 15 more (16-30)');
   assert.deepEqual(LEVEL_ORDER.slice().sort(), files, 'every level file must be in LEVEL_ORDER');
   assert.equal(new Set(LEVEL_ORDER).size, LEVEL_ORDER.length);
   assert.deepEqual(LEVEL_ORDER, [
@@ -62,7 +62,22 @@ test('the 15-level order: every level file is called, no repeats, and nextLevel 
     '12-ferry',
     '13-switchback',
     '14-tower',
-    '15-finale',
+    '15-crossroads',
+    '16-ascent',
+    '17-stepping-stones',
+    '18-lift-off',
+    '19-overhang',
+    '20-shuttle-run',
+    '21-zigzag',
+    '22-relay-heights',
+    '23-lift-shaft',
+    '24-canopy',
+    '25-spire',
+    '26-crosswinds',
+    '27-machinery',
+    '28-freight',
+    '29-summit',
+    '30-finale',
   ]);
   for (let i = 0; i < LEVEL_ORDER.length - 1; i++) {
     assert.equal(nextLevel(LEVEL_ORDER[i]), LEVEL_ORDER[i + 1]);

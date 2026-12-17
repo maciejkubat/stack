@@ -5,10 +5,12 @@ import {
   buildCompletion,
   confirmCompletion,
   countRestart,
+  createCompletionMenu,
   createLevelStats,
   finishLevelStats,
   formatTime,
   tickLevelStats,
+  updateCompletionMenu,
 } from '../src/gameplay/completion.js';
 import { ActionState, neutralSample } from '../src/input/actions.js';
 
@@ -54,20 +56,22 @@ test('T-6.3.2: completion summary has time, restarts and a next-level prompt', (
   assert.equal(info.next, '02-stack');
   assert.equal(info.nextName, 'Stack');
   assert.equal(info.nextLine, 'next level: Stack');
-  assert.match(info.prompt, /next level/);
+  assert.deepEqual(info.options.map((o) => o.label), ['Next level', 'Title']);
+  assert.match(info.prompt, /choose/);
 });
 
 test('T-6.3.2: after the last level the summary prompts back to the title', () => {
   const stats = createLevelStats();
-  const info = buildCompletion({ levelName: '15-finale', levelTitle: 'Finale', stats, nextName: null });
+  const info = buildCompletion({ levelName: '15-crossroads', levelTitle: 'Crossroads', stats, nextName: null });
   assert.equal(info.title, 'All levels complete!');
   assert.equal(info.action, 'title');
   assert.equal(info.next, null);
   assert.equal(info.nextLine, 'back to the title');
+  assert.deepEqual(info.options.map((o) => o.id), ['title'], 'no next level to offer');
   assert.match(info.prompt, /title/);
 });
 
-test('T-6.3.2: a level launched from level select prompts back to level select', () => {
+test('a level launched from level select offers the next level, and the way back to level select', () => {
   const stats = createLevelStats();
   const info = buildCompletion({
     levelName: '03-carry',
@@ -78,10 +82,53 @@ test('T-6.3.2: a level launched from level select prompts back to level select',
     nextName: 'Dismount',
   });
   assert.equal(info.title, 'Carry: complete!');
-  assert.equal(info.action, 'select');
-  assert.equal(info.next, null);
-  assert.equal(info.nextLine, 'back to level select');
-  assert.match(info.prompt, /level select/);
+  assert.deepEqual(info.options.map((o) => [o.id, o.label]), [['next', 'Next level'], ['select', 'Level select']]);
+  assert.equal(info.action, 'next', 'Next level is the default');
+  assert.equal(info.next, '04-dismount');
+  assert.equal(info.nextLine, 'next level: Dismount');
+  // The last level launched from level select: only the way back.
+  const last = buildCompletion({ levelName: '30-finale', levelTitle: 'Finale', stats, fromSelect: true });
+  assert.equal(last.title, 'Finale: complete!');
+  assert.deepEqual(last.options.map((o) => o.id), ['select']);
+  assert.equal(last.nextLine, 'back to level select');
+  assert.match(last.prompt, /level select/);
+});
+
+test('the summary menu: left/right choose (once per press, clamped), jump or pause confirms', () => {
+  const options = buildCompletion({ levelName: 'a', levelTitle: 'A', stats: createLevelStats(), nextId: 'b', nextName: 'B' }).options;
+  const a = [new ActionState(), new ActionState()];
+  const step = (p, sample) => {
+    a[p].update({ ...neutralSample(), ...sample });
+    a[1 - p].update(neutralSample());
+  };
+  // Player 1 was holding right as the level ended: that doesn't move the selection.
+  a[0].update({ ...neutralSample(), moveX: 1 });
+  const menu = createCompletionMenu(a);
+  assert.equal(updateCompletionMenu(menu, options, a), null);
+  assert.equal(menu.index, 0);
+  step(0, {});
+  step(1, { moveX: 1 });
+  assert.equal(updateCompletionMenu(menu, options, a), null);
+  assert.equal(menu.index, 1, 'a new right press moves to the second option');
+  step(1, { moveX: 1 });
+  updateCompletionMenu(menu, options, a);
+  assert.equal(menu.index, 1, 'holding does not move again');
+  step(1, {});
+  updateCompletionMenu(menu, options, a);
+  step(1, { moveX: 1 });
+  updateCompletionMenu(menu, options, a);
+  assert.equal(menu.index, 1, 'clamped at the last option');
+  step(0, { moveX: -1 });
+  updateCompletionMenu(menu, options, a);
+  assert.equal(menu.index, 0);
+  step(0, { jump: true });
+  assert.equal(updateCompletionMenu(menu, options, a), 'next');
+  step(1, {});
+  step(0, {});
+  step(1, { moveX: 1 });
+  updateCompletionMenu(menu, options, a);
+  step(1, { pause: true });
+  assert.equal(updateCompletionMenu(menu, options, a), 'title', 'pause (Enter) confirms too');
 });
 
 test('T-6.3.2: jump or pause confirms the summary; held inputs do not repeat', () => {

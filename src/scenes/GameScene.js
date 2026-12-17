@@ -12,11 +12,12 @@ import { createSquashState, squashOnLand, stretchOnJump, updateSquash } from '..
 import { closePause, createPauseMenu, updatePauseMenu } from '../gameplay/pauseMenu.js';
 import {
   buildCompletion,
-  confirmCompletion,
   countRestart,
+  createCompletionMenu,
   createLevelStats,
   finishLevelStats,
   tickLevelStats,
+  updateCompletionMenu,
 } from '../gameplay/completion.js';
 import {
   createControllerWatch,
@@ -76,6 +77,7 @@ export class GameScene extends Phaser.Scene {
     this.levelName = data.level || params.get('level') || savedLevel;
     this.completed = false;
     this.completion = null;
+    this.completionMenu = null;
     this.completionLeaving = false;
     this.levelStats = createLevelStats();
     this.level = this.loadChosenLevel(this.levelName);
@@ -132,7 +134,7 @@ export class GameScene extends Phaser.Scene {
     this.pauseMenu = createPauseMenu(this.playerInput.players.length);
     this.pauseView = new PauseView(this, TEXT_STYLE, (option) => this.choosePauseOption(option));
     // Level-complete summary screen (US-6.3).
-    this.completeView = new CompleteView(this, TEXT_STYLE, () => this.confirmCompletion());
+    this.completeView = new CompleteView(this, TEXT_STYLE, (id) => this.chooseCompletion(id));
 
     this.loop = new FixedStepLoop({
       stepMs: 1000 / PHYSICS.stepHz,
@@ -180,6 +182,10 @@ export class GameScene extends Phaser.Scene {
       this.playerInput.assignKeyboardDefaults();
     }
     this.inputDebug = new InputDebug(this.playerInput);
+    // Buttons already down as the level starts only count once let go and
+    // pressed again: Enter launches a level from level select but is also
+    // player 2's pause button, and would otherwise open the pause menu at once.
+    this.playerInput.poll();
   }
 
   // Shows which device controls each player.
@@ -282,7 +288,11 @@ export class GameScene extends Phaser.Scene {
     // Checkpoints and falling out (US-4.4).
     if (updateCheckpoints(this.level, players)) this.markersView.setCheckpoints(this.checkpointStates);
     // Falling out or touching spikes (US-4.4, US-4.5): respawn or reset.
-    if (handleHazards(this.level, players, this.world, RESTART.fallMargin) === 'reset') this.pendingReset = true;
+    // A death with no checkpoint resets the level (counted by resetLevel); a
+    // death after a checkpoint restarts from it, which counts as a restart too.
+    const hazard = handleHazards(this.level, players, this.world, RESTART.fallMargin);
+    if (hazard === 'reset') this.pendingReset = true;
+    else if (hazard === 'respawned') countRestart(this.levelStats);
     // Feedback (US-5.2): squash/stretch, sounds and fall-off shake.
     const feedbackEvents = collectFeedbackEvents(this.feedback, players, stepEvents);
     this.applyFeedback(feedbackEvents, dt);
@@ -433,15 +443,15 @@ export class GameScene extends Phaser.Scene {
     finishLevelStats(this.levelStats);
     this.sfx?.play('win');
     if (this.progress) this.progress.complete(this.levelName);
+    // The next level in the run, also when launched from level select
+    // (completing this one has just unlocked it).
     let nextId = null;
     let nextName = null;
-    if (!this.fromSelect) {
-      const inRun = LEVEL_ORDER.includes(this.levelName);
-      const next = inRun ? nextLevel(this.levelName) : LEVEL_ORDER[0];
-      if (next) {
-        nextId = next;
-        nextName = LEVEL_FILES[next]?.name ?? next;
-      }
+    const inRun = LEVEL_ORDER.includes(this.levelName);
+    const next = inRun ? nextLevel(this.levelName) : this.fromSelect ? null : LEVEL_ORDER[0];
+    if (next) {
+      nextId = next;
+      nextName = LEVEL_FILES[next]?.name ?? next;
     }
     this.completion = buildCompletion({
       levelName: this.levelName,
@@ -451,16 +461,18 @@ export class GameScene extends Phaser.Scene {
       nextId,
       nextName,
     });
+    this.completionMenu = createCompletionMenu(this.playerInput.players);
     this.cameraRig.assignCameras();
   }
 
-  /** Leave the complete screen: next level, level select, or title. */
-  confirmCompletion() {
+  /** Leave the complete screen with the chosen option: next level, level select, or title. */
+  chooseCompletion(id) {
     if (this.completionLeaving || !this.completion) return;
     this.completionLeaving = true;
-    const { action, next } = this.completion;
-    if (action === 'next') this.scene.restart({ level: next });
-    else if (action === 'select') this.returnToLevelSelect();
+    if (id === 'next') {
+      // Keep where the run came from, so the way back still leads there.
+      this.scene.restart({ level: this.completion.next, fromSelect: this.fromSelect, returnScene: this.returnScene });
+    } else if (id === 'select') this.returnToLevelSelect();
     else this.quitToTitle();
   }
 
@@ -474,8 +486,9 @@ export class GameScene extends Phaser.Scene {
       this.renderFrame(time, delta, 0, frozenAlpha, true);
       return;
     }
-    if (confirmCompletion(this.playerInput.players)) {
-      this.confirmCompletion();
+    const choice = updateCompletionMenu(this.completionMenu, this.completion.options, this.playerInput.players);
+    if (choice) {
+      this.chooseCompletion(choice);
       return;
     }
     const frozenAlpha = this.loop.accumulator / this.loop.stepMs;
@@ -552,7 +565,13 @@ export class GameScene extends Phaser.Scene {
     this.debug.update({ delta: paused ? 0 : delta, steps, alpha });
     const textColor = cssColor(this.palettes.current.text);
     this.pauseView.render(this.pauseMenu, this.palettes.current, textColor);
-    this.completeView.render(this.completed ? this.completion : null, this.palettes.current, textColor);
+    this.completeView.render(
+      this.completed ? this.completion : null,
+      this.palettes.current,
+      textColor,
+      this.completionMenu ? this.completionMenu.index : 0,
+      cssColor,
+    );
     this.disconnectView.render(
       this.controllerWatch.waiting,
       this.playerInput.slots.devices.map((d) => (d ? d.label : '')),

@@ -112,3 +112,9 @@ test('rejects an empty or duplicate level order', () => {
   assert.throws(() => new ProgressStore([]));
   assert.throws(() => new ProgressStore(['a', 'a']));
 });
+
+test('a renamed level keeps its saved completion (15-finale is now 15-crossroads)', () => {
+  const order = ['14-tower', '15-crossroads', '16-next'];
+  const saved = JSON.stringify({ version: 1, completed: ['14-tower', '15-finale'] });
+  assert.deepEqual(parseProgress(saved, order), ['14-tower', '15-crossroads']);
+});

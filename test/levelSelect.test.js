@@ -93,3 +93,57 @@ test('T-4.6.2: launching from the grid fills missing player slots without replac
   fresh.fillFreeSlotsWithKeyboard();
   assert.deepEqual(fresh.slots.devices.map((d) => d.id), ['keyboard:left', 'keyboard:right']);
 });
+
+// Pagination: 15 levels per page (5 × 3).
+const MANY = Array.from({ length: 32 }, (_, i) => `level-${String(i + 1).padStart(2, '0')}`);
+
+test('pages: 15 levels a page; the page shown is the one holding the selection', () => {
+  const select = new LevelSelect(MANY, new ProgressStore(MANY));
+  assert.equal(select.pageSize, 15);
+  assert.equal(select.pageCount, 3);
+  assert.equal(select.page, 0);
+  assert.deepEqual(select.pageIndices(), Array.from({ length: 15 }, (_, i) => i));
+  assert.deepEqual(select.pageIndices(2), [30, 31], 'the last page is shorter');
+  select.select(17);
+  assert.equal(select.page, 1);
+  assert.deepEqual(select.cells[17], { ...select.cells[17], page: 1, row: 0, col: 2 });
+  assert.equal(select.rows, 3);
+  select.select(31);
+  assert.equal(select.rows, 1, 'rows used on the short last page');
+});
+
+test('pages: right from the last level of a page goes on to the next page, and back', () => {
+  const select = new LevelSelect(MANY, new ProgressStore(MANY));
+  select.select(14);
+  assert.equal(select.move(1), 15);
+  assert.equal(select.page, 1);
+  assert.equal(select.move(-1), 14);
+  assert.equal(select.page, 0);
+  select.select(0);
+  assert.equal(select.move(-1), 31, 'wraps to the very last level');
+  assert.equal(select.page, 2);
+});
+
+test('pages: changing page keeps the place on the grid, wraps, and clamps on a short page', () => {
+  const select = new LevelSelect(MANY, new ProgressStore(MANY));
+  select.select(7);
+  assert.equal(select.changePage(1), 22);
+  assert.equal(select.changePage(1), 31, 'only two levels on the last page: the last one');
+  assert.equal(select.changePage(1), 1, 'wraps back to the first page');
+  assert.equal(select.changePage(-1), 31);
+  const single = new LevelSelect(ORDER, new ProgressStore(ORDER));
+  assert.equal(single.changePage(1), single.selectedIndex, 'one page: nothing to change');
+});
+
+test('pages: up and down stay on the page', () => {
+  const select = new LevelSelect(MANY, new ProgressStore(MANY));
+  select.select(17); // page 1, row 0, col 2
+  assert.equal(select.move(0, 1), 22);
+  assert.equal(select.move(0, 1), 27);
+  assert.equal(select.move(0, 1), 27, 'clamps at the page bottom, not on to the next page');
+  assert.equal(select.move(0, -1), 22);
+  assert.equal(select.move(0, -1), 17);
+  assert.equal(select.move(0, -1), 17, 'clamps at the page top');
+  select.select(30); // last page, one row
+  assert.equal(select.move(0, 1), 30);
+});

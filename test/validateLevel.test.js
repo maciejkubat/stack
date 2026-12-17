@@ -24,7 +24,7 @@ test('a valid level has no problems, and parseLevel loads it', () => {
 
 test('every level file in levels/ is valid', () => {
   const names = levelNames();
-  assert.equal(names.length, 15);
+  assert.equal(names.length, 30);
   assert.ok(names.includes('01-move'));
   for (const name of names) {
     assert.deepEqual(problemsOf(readLevelFile(name)), [], `levels/${name}.json`);
@@ -69,18 +69,18 @@ test('the exit tiles must be connected (diagonal does not count)', () => {
   assert.equal(problemsOf(withMap(['########', '#1.2.E.#', '#.....E#', '########'])).length, 1, 'diagonal is two groups');
 });
 
-test('a level must fit on screen at the minimum zoom: at most 50 × 25 tiles (US-5.3)', () => {
+test('a level must fit on screen at the minimum zoom: at most 60 × 30 tiles (US-5.3)', () => {
   const box = (cols, rows) => [
     '#'.repeat(cols),
     '#1.2' + '.'.repeat(cols - 7) + 'EE#',
     ...Array.from({ length: rows - 3 }, () => '#' + '.'.repeat(cols - 2) + '#'),
     '#'.repeat(cols),
   ];
-  assert.deepEqual(problemsOf(withMap(box(50, 25))), []);
-  assert.deepEqual(problemsOf(withMap(box(51, 25))), [
-    'the map is 51 × 25 tiles, but at most 50 × 25 fit on screen with the squares still readable',
+  assert.deepEqual(problemsOf(withMap(box(60, 30))), []);
+  assert.deepEqual(problemsOf(withMap(box(61, 30))), [
+    'the map is 61 × 30 tiles, but at most 60 × 30 fit on screen with the squares still readable',
   ]);
-  assert.equal(problemsOf(withMap(box(50, 26))).length, 1);
+  assert.equal(problemsOf(withMap(box(60, 31))).length, 1);
 });
 
 test('checkpoints must stand on a solid tile (US-4.4)', () => {

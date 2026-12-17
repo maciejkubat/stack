@@ -139,8 +139,8 @@ test('14 Tower: the vertical platform carries both squares up to the high exit',
   assert.ok(history.some((h) => h.every((sq) => sq.onPlatform)), 'both rode the platform');
 });
 
-test('15 Finale: spikes, platform, buttons, door, wall boost and pull-up all solve', () => {
-  const { level, history, script, events } = solve('15-finale');
+test('15 Crossroads: spikes, platform, buttons, door, wall boost and pull-up all solve', () => {
+  const { level, history, script, events } = solve('15-crossroads');
   assert.deepEqual(events, []);
   assert.ok(history.at(-1).every((sq) => inExit(level, sq)), script.log.join(' '));
   assert.ok(script.log.some((p) => p.endsWith(':stack')));

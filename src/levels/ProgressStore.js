@@ -6,6 +6,9 @@
 // null disables persistence.
 
 export const STORAGE_KEY = 'stack.progress';
+
+/** Levels that were renamed: saved progress under the old name still counts. */
+export const RENAMED_LEVELS = Object.freeze({ '15-finale': '15-crossroads' });
 export const PROGRESS_VERSION = 1;
 
 export class ProgressStore {
@@ -139,7 +142,8 @@ export function parseProgress(text, order) {
   if (!Array.isArray(data.completed)) return null;
   const known = new Set(order);
   const done = [];
-  for (const name of data.completed) {
+  for (const saved of data.completed) {
+    const name = RENAMED_LEVELS[saved] ?? saved;
     if (typeof name === 'string' && known.has(name) && !done.includes(name)) done.push(name);
   }
   return done;

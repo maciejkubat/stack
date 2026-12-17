@@ -3,10 +3,12 @@
 // Pure JS (no Phaser) so it can be unit tested in Node.
 
 /**
- * The 15 levels in play order, by file name (levels/<name>.json).
+ * The 30 levels in play order, by file name (levels/<name>.json).
  * Tutorial (1-5): move, stack, carry, dismount, swap.
  * Hazards and doors (6-10).
  * Wobble and combined challenges (11-15).
+ * Heights (16-30): bigger, vertical levels with ledges to jump between and
+ * moving platforms and lifts, harder level by level.
  * Every file in levels/ must appear here (checked by test/progress.test.js).
  */
 export const LEVEL_ORDER = Object.freeze([
@@ -24,7 +26,22 @@ export const LEVEL_ORDER = Object.freeze([
   '12-ferry',
   '13-switchback',
   '14-tower',
-  '15-finale',
+  '15-crossroads',
+  '16-ascent',
+  '17-stepping-stones',
+  '18-lift-off',
+  '19-overhang',
+  '20-shuttle-run',
+  '21-zigzag',
+  '22-relay-heights',
+  '23-lift-shaft',
+  '24-canopy',
+  '25-spire',
+  '26-crosswinds',
+  '27-machinery',
+  '28-freight',
+  '29-summit',
+  '30-finale',
 ]);
 
 /** The level after `name` in LEVEL_ORDER, or null after the last (or for one not in it). */

@@ -1,6 +1,6 @@
 # Stack
 
-A minimalist 2D couch co-op game for exactly two players. Each player is a square: one can stand on the other to boost its jump, the bottom square carries the top one, and the pair must reach the exit together. Progress, hazards, moving platforms, pressure buttons, doors, stack wobble, pause, level select and saved progress are included across 15 levels.
+A minimalist 2D couch co-op game for exactly two players. Each player is a square: one can stand on the other to boost its jump, the bottom square carries the top one, and the pair must reach the exit together. Progress, hazards, moving platforms, pressure buttons, doors, stack wobble, pause, level select and saved progress are included across 30 levels.
 
 Built with [Phaser 3](https://phaser.io/) for rendering/input/scenes and a custom deterministic fixed-timestep physics loop (Phaser's built-in physics is not used). Vite handles development and web builds; Electron packages a desktop app.
 
@@ -47,19 +47,19 @@ Two players can share one keyboard (left/right halves have no shared keys), or u
 
 - **Title / Lobby:** any button joins/start a player; the lobby starts after both players join and nobody holds a button. Either player's Back/leave button leaves the lobby.
 - **Pause menu:** either player opens it with their pause button. `←` / `→` or `A` / `D` selects **Resume**, **Restart** or **Quit**; jump (`W` / `↑` / gamepad A), `Enter` or clicking confirms; pause again resumes. The simulation and gameplay input freeze while open.
-- **Level select:** `←` / `→` or `A` / `D` (or stick/d-pad) chooses between the 15 levels; `↓` moves down a row; jump/Enter/Space/click launches an unlocked level; `Esc`/Backspace/Back cancels. Completed levels unlock the next; progress is saved in browser/Electron local storage.
-- **Level complete screen:** shows the level time and restart count, then prompts for the next level (or back to level select/title). Jump, pause (`Enter`), or click continues.
+- **Level select:** `←` / `→` or `A` / `D` (or stick/d-pad) chooses between the 30 levels, shown in two pages of 15 (`Q` / `E`, `Page Up` / `Page Down` or the arrows beside the grid change page); `↓` moves down a row; jump/Enter/Space/click launches an unlocked level; `Esc`/Backspace/Back cancels. Completed levels unlock the next; progress is saved in browser/Electron local storage.
+- **Level complete screen:** shows the level time and restart count (every restart, including restarting from a checkpoint after a death), then the options **Next level** and the way back (**Level select** when launched from it, else **Title**). `←` / `→` or `A` / `D` choose, jump or pause (`Enter`) confirms, or click an option.
 - **Controller disconnect:** unplugging an assigned gamepad freezes the level and names the player who needs to reconnect; reconnecting that gamepad or pressing a button on another free device resumes.
 - **Shared keyboard tips:** if a keyboard struggles with many simultaneous keys (ghosting), try another keyboard or give one player a gamepad.
 
 ## Levels
 
-15 levels in play order are defined in `src/levels/progress.js`; level files live in `levels/` (`01-move.json` … `15-finale.json`). Levels 1–5 are tutorial rooms (move, stack, carry, dismount, swap); levels 6–15 are larger multi-stage hazard, platform, door and combined challenges. See `docs/levels.md` and `docs/audio.md` for design details.
+30 levels in play order are defined in `src/levels/progress.js`; level files live in `levels/` (`01-move.json` … `30-finale.json`). Levels 1–5 are tutorial rooms (move, stack, carry, dismount, swap); levels 6–15 are larger multi-stage hazard, platform, door and combined challenges; levels 16–30 are bigger, vertical levels (ledges to jump between, moving platforms and lifts) that get harder level by level, ending with the Finale. See `docs/levels.md` and `docs/audio.md` for design details.
 
 ## Test and checks
 
 ```sh
-npm test          # Node unit/integration tests, including scripted solutions for all 15 levels
+npm test          # Node unit/integration tests, including scripted solutions for all 30 levels
 npm run levels    # validate every level file with plain-word error messages
 npm run palette   # check palettes against contrast/color-blindness criteria
 ```

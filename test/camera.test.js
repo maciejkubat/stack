@@ -15,7 +15,7 @@ import {
 
 const VIEWPORT = { w: 960, h: 484 };
 const ONE_SCREEN = { w: 960, h: 512 }; // the size of every level so far
-const BIG = { w: 1600, h: 800 }; // the largest allowed (50 × 25 tiles)
+const BIG = { w: 1920, h: 960 }; // the largest allowed (60 × 30 tiles)
 const sq = (x, y) => ({ x, y, w: 32, h: 32 });
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 
@@ -142,12 +142,12 @@ test('however far the camera lags, both squares stay fully in view', () => {
 test('keepInView changes nothing when the squares are already in view, or both out of the level', () => {
   const v = { zoom: 1, x: 480, y: 400 };
   assert.deepEqual(keepInView(v, boundingBox([sq(400, 400)]), BIG, VIEWPORT, CAMERA), v);
-  assert.deepEqual(keepInView(v, boundingBox([sq(400, 900), sq(500, 950)]), BIG, VIEWPORT, CAMERA), v);
+  assert.deepEqual(keepInView(v, boundingBox([sq(400, 1000), sq(500, 1050)]), BIG, VIEWPORT, CAMERA), v);
 });
 
-test('the readable limit: levels up to 50 × 25 tiles fit on screen at the minimum zoom', () => {
-  assert.deepEqual(maxLevelTiles(VIEWPORT, CAMERA, PHYSICS.tileSize), { cols: 50, rows: 25 });
-  assert.ok(32 * CAMERA.minZoom >= 19, 'squares at least 19 px on screen');
+test('the readable limit: levels up to 60 × 30 tiles fit on screen at the minimum zoom', () => {
+  assert.deepEqual(maxLevelTiles(VIEWPORT, CAMERA, PHYSICS.tileSize), { cols: 60, rows: 30 });
+  assert.ok(32 * CAMERA.minZoom >= 16, 'squares at least 16 px on screen');
   // So two squares anywhere in the largest level are both in view.
   const v = frameView(boundingBox([sq(0, 0), sq(BIG.w - 32, BIG.h - 32)]), BIG, VIEWPORT, CAMERA);
   assert.ok(contains(seen(v), sq(0, 0)) && contains(seen(v), sq(BIG.w - 32, BIG.h - 32)));
