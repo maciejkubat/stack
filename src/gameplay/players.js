@@ -66,17 +66,20 @@ export function updatePlayers(players, world, movement, jump, dt, pull = PULL_UP
 
   const pullStates = players.map((p) => p.pullState);
   players.forEach((p, i) => {
-    const dismounting = updateDismount(p.body, p.dismountState, movement, dt, world);
+    // A player's own settings (its size, US-2.5), else the shared ones.
+    const m = p.movement ?? movement;
+    const j = p.jump ?? jump;
+    const dismounting = updateDismount(p.body, p.dismountState, m, dt, world);
     const pulled = p.pullState.active;
     // A helper stepping back to make room is moved by the pull-up.
     const steppingBack = isSteppingBack(p.body, pullStates);
     if (!dismounting && !pulled && !steppingBack) {
-      applyHorizontalMovement(p.body, p.actions.moveX, dt, movement);
+      applyHorizontalMovement(p.body, p.actions.moveX, dt, m);
     }
     // A press used for dismounting must not also jump (or be buffered), and a
     // square being pulled up doesn't jump.
     const jumpAction = pulled ? NO_PRESS : usedJumpPress[i] ? { ...p.actions.jump, pressed: false } : p.actions.jump;
-    updateJump(p.body, jumpAction, p.jumpState, jump);
+    updateJump(p.body, jumpAction, p.jumpState, j);
   });
 
   // The lifts last: they override both squares' velocities (and the

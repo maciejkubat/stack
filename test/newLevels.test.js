@@ -8,7 +8,7 @@ import { SOLVERS, runLevel } from './levelSolvers.js';
 import { loadLevelFile, readLevelFile } from './levelFiles.js';
 
 const OLD = LEVEL_ORDER.slice(0, 15);
-const NEW = LEVEL_ORDER.slice(15);
+const NEW = LEVEL_ORDER.slice(15, 30);
 const tiles = (name) => {
   const { map } = readLevelFile(name);
   return map[0].length * map.length;
@@ -24,7 +24,7 @@ function played(name) {
   const rows = [...heights];
   return { seconds: done / 60, heights: rows.length, spread: Math.max(...rows) - Math.min(...rows) };
 }
-const stats = Object.fromEntries(LEVEL_ORDER.map((name) => [name, { tiles: tiles(name), ...played(name) }]));
+const stats = Object.fromEntries([...OLD, ...NEW].map((name) => [name, { tiles: tiles(name), ...played(name) }]));
 const mean = (names, key) => names.reduce((sum, n) => sum + stats[n][key], 0) / names.length;
 
 test('there are 15 new levels, 16 to 30, after the first 15', () => {

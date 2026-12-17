@@ -42,9 +42,9 @@ test('every progression level has a scripted solution, and is completed only whe
   }
 });
 
-test('the 30-level order: every level file is called, no repeats, and nextLevel walks it', () => {
+test('the 33-level order: every level file is called, no repeats, and nextLevel walks it', () => {
   const files = levelNames().sort();
-  assert.equal(LEVEL_ORDER.length, 30, '15 progression levels (US-4.3) and 15 more (16-30)');
+  assert.equal(LEVEL_ORDER.length, 33, '15 progression levels (US-4.3), 15 more (16-30) and 3 for square sizes (US-2.5)');
   assert.deepEqual(LEVEL_ORDER.slice().sort(), files, 'every level file must be in LEVEL_ORDER');
   assert.equal(new Set(LEVEL_ORDER).size, LEVEL_ORDER.length);
   assert.deepEqual(LEVEL_ORDER, [
@@ -78,6 +78,9 @@ test('the 30-level order: every level file is called, no repeats, and nextLevel 
     '28-freight',
     '29-summit',
     '30-finale',
+    '31-big-and-small',
+    '32-whos-on-top',
+    '33-heavy-lifting',
   ]);
   for (let i = 0; i < LEVEL_ORDER.length - 1; i++) {
     assert.equal(nextLevel(LEVEL_ORDER[i]), LEVEL_ORDER[i + 1]);

@@ -24,7 +24,7 @@ test('a valid level has no problems, and parseLevel loads it', () => {
 
 test('every level file in levels/ is valid', () => {
   const names = levelNames();
-  assert.equal(names.length, 30);
+  assert.equal(names.length, 33);
   assert.ok(names.includes('01-move'));
   for (const name of names) {
     assert.deepEqual(problemsOf(readLevelFile(name)), [], `levels/${name}.json`);

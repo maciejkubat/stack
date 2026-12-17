@@ -310,6 +310,41 @@ The first version demanded the helper stand exactly one square back from the edg
 
 - **One wall face at a time:** the helper reaches down on whichever side its partner is on. There is no pulling up through a hole in a floor.
 
+## Square sizes (US-2.5)
+
+In the lobby the pair picks **same size** (both squares regular: the game exactly as tuned above), **P1 big, P2 small**, or **P1 small, P2 big**. The choice holds for every level. The big square carries better; the small square jumps better. So who goes on top is a real choice.
+
+### Rules
+
+- **Sizes** are profiles in `SIZES` (`src/config.js`), and the choices are in `SIZE_MODES`. Each player gets its own movement and jump settings, derived from `MOVEMENT` and `JUMP` (`sizeMovementParams` and `sizeJumpParams` in `src/gameplay/sizes.js`), so live tuning still applies.
+- **No bigger than a tile:** 1-tile tunnels must fit every square. So the big square keeps the regular 32 px collider, and the small square is 24 px. It is drawn smaller, in the lobby as well as in the game.
+- **One gravity:** a higher jump is a faster take-off with a longer time to the top (height × k, time to apex × √k). Both squares fall alike, so a stack falls together.
+- **Carrying** uses the carrier's settings: its speed while carrying, its carry hop, and how hard it rocks its rider (`wobbleScale` scales the lean kick in `updateWobble`).
+- **Spawns and respawns** stand the square centred on its tile's floor (`placeOnTile`). In a stacked start, the top square stands right on its partner (`spawnPositions`).
+
+| | Regular (same size) | Big | Small |
+|---|---|---|---|
+| Square | 32 px | 32 px | 24 px |
+| Top speed | 256 px/s | 256 px/s | 282 px/s |
+| Jump | 80 px: a 2-tile wall | 80 px | 100 px: a 3-tile ledge alone |
+| Boosted off the partner (feet above the floor) | 152 px: a 4-tile wall | 144 px off a small square: a 4-tile wall | 182 px off a big square: a 5-tile wall |
+| Speed while carrying | 192 px/s | 256 px/s: not slowed down | 169 px/s |
+| Carry hop | 48 px | 60 px | 45 px |
+| Carrying over a 1-tile spike | no: above it for 49 px of travel, 64 needed | yes: 78 px | no: 34 px |
+| Rider's lean when the carrier stops | × 1 | × 0.6 | × 1.4 |
+
+Pull-ups work either way round, up to a 4-tile wall, as before.
+
+### Checks
+
+`test/sizes.test.js` measures these in the real physics. Same size gives the original settings exactly, and all sizes share one gravity. The small square jumps 100 px and the big one 80. The test also checks the top speeds and the carrying speeds, and the carry hops: both carriers keep their rider aboard over a 1-tile step. It checks the boosts (small on big clears 5 tiles, big on small 4), that a big carrier rocks its rider less, that pull-ups work both ways round, centred spawns, and the remembered lobby choice. `test/sizeLevels.test.js` plays every level's solution with each size choice, and checks what levels 31-33 are built on (docs/levels.md).
+
+Browser checks, with real key presses: in the lobby, D cycled the choice forward and A back. The squares were redrawn at their sizes with `P1 · small` / `P2 · big` headers, and the choice was still there after a reload. In a level, the small square was drawn smaller and stood on the floor, and its label read `(small)`. The solutions of levels 31-33, recorded in Node with each size choice and replayed as key presses, completed on exactly the same step in the browser.
+
+### Known limitations
+
+- **Not playtested.** The values make the level rules above clean (3-tile ledge, 5-tile wall, a spike carried over), but whether they feel fair needs people playing. The big square's carried hop over a spike works from a takeoff window about 25 px wide (about 6 frames), so it takes some practice.
+
 ## Tuning
 
 These values were chosen to meet the targets above, but they haven't been playtested by people yet. To tune while playing:

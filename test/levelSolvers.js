@@ -234,7 +234,8 @@ export const SOLVERS = {
       }
       if (phase === 'p1-exit') {
         const inp1 = runP1Exit.input(p1, far, [{ x: p2.x, width: TS }, ...spikes]);
-        if (p1.x > p2.x + 40) set('p2-exit');
+        // P2 follows once P1 is past the last spike (a faster small P2 would catch it mid-hop).
+        if (p1.x > 39 * TS) set('p2-exit');
         return [inp1, {}];
       }
       const inp1 = runP1Exit.input(p1, far, spikes);
@@ -282,8 +283,11 @@ export const SOLVERS = {
         return inp;
       }
       if (phase === 'mid') {
-        const inp1 = runM1.input(p1, 28 * TS, midSpikes);
+        // One at a time over the spikes: hopping right behind the partner, a
+        // small square (US-2.5) bumps into it in mid-air and drops onto them.
         const inp2 = runM2.input(p2, 29 * TS, midSpikes);
+        // Meanwhile player 1 steps off the platform onto the ground before them.
+        const inp1 = nearLock(p2, 29 * TS) ? runM1.input(p1, 28 * TS, midSpikes) : { moveX: toward(p1, 23 * TS, 2) };
         if (nearLock(p1, 28 * TS) && nearLock(p2, 29 * TS)) set('platformB');
         return [inp1, inp2];
       }

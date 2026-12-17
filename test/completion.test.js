@@ -87,8 +87,8 @@ test('a level launched from level select offers the next level, and the way back
   assert.equal(info.next, '04-dismount');
   assert.equal(info.nextLine, 'next level: Dismount');
   // The last level launched from level select: only the way back.
-  const last = buildCompletion({ levelName: '30-finale', levelTitle: 'Finale', stats, fromSelect: true });
-  assert.equal(last.title, 'Finale: complete!');
+  const last = buildCompletion({ levelName: '33-heavy-lifting', levelTitle: 'Heavy Lifting', stats, fromSelect: true });
+  assert.equal(last.title, 'Heavy Lifting: complete!');
   assert.deepEqual(last.options.map((o) => o.id), ['select']);
   assert.equal(last.nextLine, 'back to level select');
   assert.match(last.prompt, /level select/);

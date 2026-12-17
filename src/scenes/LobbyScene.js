@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { RENDER_SCALE, VIEW } from '../config.js';
+import { PHYSICS, RENDER_SCALE, VIEW } from '../config.js';
 import { Lobby } from '../lobby/Lobby.js';
+import { playerSizes, sizeCycleDirection, sizeMode } from '../gameplay/sizes.js';
 import { heldButtonNames } from '../input/heldButtons.js';
 import { cssColor } from '../render/color.js';
 import { drawMarker } from '../render/markers.js';
@@ -28,12 +29,16 @@ export class LobbyScene extends Phaser.Scene {
     this.cameras.main.centerOn(VIEW.width / 2, VIEW.height / 2);
 
     this.lobby = new Lobby(this.playerInput);
+    // Square sizes (US-2.5): a joined player's left/right cycles the choice.
+    this.sizes = this.registry.get('sizes');
+    this.sizePrev = this.playerInput.players.map(() => 0);
     this.texts = [];
     this.title = this.addText(VIEW.width / 2, 60, 'JOIN', { fontSize: '40px' }).setOrigin(0.5, 0);
     this.addText(VIEW.width / 2, 110, 'two players, one stack', {}).setOrigin(0.5, 0);
     this.frames = this.add.graphics();
     this.squares = this.add.graphics();
     this.slots = [0, 1].map((i) => this.createSlot(i));
+    this.sizeLine = this.addText(VIEW.width / 2, SLOT.y + SLOT.height + 14, '', {}).setOrigin(0.5, 0);
     this.hint = this.addText(VIEW.width / 2, SLOT.y + SLOT.height + 40, '', {}).setOrigin(0.5, 0);
     this.backHint = this.addText(VIEW.width / 2, VIEW.height - 40, '', { fontSize: '12px' }).setOrigin(0.5, 0);
     this.levelSelectLabel = this.addText(VIEW.width / 2 - 140, VIEW.height - 64, 'level select: L  (or click here)', {
@@ -108,20 +113,24 @@ export class LobbyScene extends Phaser.Scene {
   drawSquares() {
     const g = this.squares;
     const { players, background } = this.palette;
+    const sizes = playerSizes(this.sizes?.mode);
     g.clear();
     this.lobby.devices.forEach((device, i) => {
-      const x = this.slotX(i) + (SLOT.width - SQUARE.size) / 2;
-      const y = SLOT.y + SQUARE.y;
-      const cx = x + SQUARE.size / 2;
-      const cy = y + SQUARE.size / 2;
+      // Drawn at the player's size (US-2.5), standing on the same floor.
+      const size = Math.round((SQUARE.size * sizes[i].w) / PHYSICS.tileSize);
+      const x = this.slotX(i) + (SLOT.width - size) / 2;
+      const y = SLOT.y + SQUARE.y + SQUARE.size - size;
+      const cx = x + size / 2;
+      const cy = y + size / 2;
+      const marker = Math.round((SQUARE.marker * size) / SQUARE.size);
       if (device) {
         g.fillStyle(players[i]);
-        g.fillRect(x, y, SQUARE.size, SQUARE.size);
-        drawMarker(g, i, cx, cy, SQUARE.marker, background);
+        g.fillRect(x, y, size, size);
+        drawMarker(g, i, cx, cy, marker, background);
       } else {
         g.lineStyle(2, players[i]);
-        g.strokeRect(x + 1, y + 1, SQUARE.size - 2, SQUARE.size - 2);
-        drawMarker(g, i, cx, cy, SQUARE.marker, players[i]);
+        g.strokeRect(x + 1, y + 1, size - 2, size - 2);
+        drawMarker(g, i, cx, cy, marker, players[i]);
       }
     });
   }
@@ -138,8 +147,15 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
 
+    const dir = sizeCycleDirection(this.sizePrev, this.playerInput.players, this.lobby.devices.map(Boolean));
+    if (dir !== 0 && this.sizes) this.sizes.cycle(dir);
+    const mode = sizeMode(this.sizes?.mode);
+    const sizes = playerSizes(mode.id);
+    this.sizeLine.setText(`sizes: ${mode.label}    (← → / A D to change)`);
+
     this.lobby.devices.forEach((device, i) => {
       const view = this.slots[i];
+      view.header.setText(mode.id === 'equal' ? `P${i + 1}` : `P${i + 1} · ${sizes[i].name}`);
       if (device) {
         view.status.setText(device.label);
         view.detail.setText(`leave: ${device.buttonNames.restart}`);

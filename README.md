@@ -1,6 +1,6 @@
 # Stack
 
-A minimalist 2D couch co-op game for exactly two players. Each player is a square: one can stand on the other to boost its jump, the bottom square carries the top one, and the pair must reach the exit together. Progress, hazards, moving platforms, pressure buttons, doors, stack wobble, pause, level select and saved progress are included across 30 levels.
+A minimalist 2D couch co-op game for exactly two players. Each player is a square: one can stand on the other to boost its jump, the bottom square carries the top one, and the pair must reach the exit together. Progress, hazards, moving platforms, pressure buttons, doors, stack wobble, square sizes (one big and one small, or the same), pause, level select and saved progress are included across 33 levels.
 
 Built with [Phaser 3](https://phaser.io/) for rendering/input/scenes and a custom deterministic fixed-timestep physics loop (Phaser's built-in physics is not used). Vite handles development and web builds; Electron packages a desktop app.
 
@@ -24,6 +24,7 @@ Useful development URLs:
 - `http://localhost:5173/?play` — skip title/lobby with both players on the keyboard, starting at saved progress.
 - `http://localhost:5173/?play&level=06-spikes` — jump straight to a level by file id (`levels/<name>.json`).
 - `http://localhost:5173/?levels` — open level select directly.
+- Add `&sizes=p1-big` (or `p2-big`, `equal`) to pick the square sizes without the lobby.
 - Add `&debug` to show collision boxes, velocities and step timings.
 - Add `&warp=N` to fast-forward N physics ticks at startup.
 
@@ -45,21 +46,21 @@ Two players can share one keyboard (left/right halves have no shared keys), or u
 
 ### Menus
 
-- **Title / Lobby:** any button joins/start a player; the lobby starts after both players join and nobody holds a button. Either player's Back/leave button leaves the lobby.
+- **Title / Lobby:** any button joins/start a player; the lobby starts after both players join and nobody holds a button. Either player's Back/leave button leaves the lobby. In the lobby, a joined player's left/right picks the square sizes: same size, P1 big / P2 small, or P1 small / P2 big (the big square carries better, the small one jumps better; remembered between sessions).
 - **Pause menu:** either player opens it with their pause button. `←` / `→` or `A` / `D` selects **Resume**, **Restart** or **Quit**; jump (`W` / `↑` / gamepad A), `Enter` or clicking confirms; pause again resumes. The simulation and gameplay input freeze while open.
-- **Level select:** `←` / `→` or `A` / `D` (or stick/d-pad) chooses between the 30 levels, shown in two pages of 15 (`Q` / `E`, `Page Up` / `Page Down` or the arrows beside the grid change page); `↓` moves down a row; jump/Enter/Space/click launches an unlocked level; `Esc`/Backspace/Back cancels. Completed levels unlock the next; progress is saved in browser/Electron local storage.
+- **Level select:** `←` / `→` or `A` / `D` (or stick/d-pad) chooses between the 33 levels, shown in pages of 15 (`Q` / `E`, `Page Up` / `Page Down` or the arrows beside the grid change page); `↓` moves down a row; jump/Enter/Space/click launches an unlocked level; `Esc`/Backspace/Back cancels. Completed levels unlock the next; progress is saved in browser/Electron local storage.
 - **Level complete screen:** shows the level time and restart count (every restart, including restarting from a checkpoint after a death), then the options **Next level** and the way back (**Level select** when launched from it, else **Title**). `←` / `→` or `A` / `D` choose, jump or pause (`Enter`) confirms, or click an option.
 - **Controller disconnect:** unplugging an assigned gamepad freezes the level and names the player who needs to reconnect; reconnecting that gamepad or pressing a button on another free device resumes.
 - **Shared keyboard tips:** if a keyboard struggles with many simultaneous keys (ghosting), try another keyboard or give one player a gamepad.
 
 ## Levels
 
-30 levels in play order are defined in `src/levels/progress.js`; level files live in `levels/` (`01-move.json` … `30-finale.json`). Levels 1–5 are tutorial rooms (move, stack, carry, dismount, swap); levels 6–15 are larger multi-stage hazard, platform, door and combined challenges; levels 16–30 are bigger, vertical levels (ledges to jump between, moving platforms and lifts) that get harder level by level, ending with the Finale. See `docs/levels.md` and `docs/audio.md` for design details.
+33 levels in play order are defined in `src/levels/progress.js`; level files live in `levels/` (`01-move.json` … `33-heavy-lifting.json`). Levels 1–5 are tutorial rooms (move, stack, carry, dismount, swap); levels 6–15 are larger multi-stage hazard, platform, door and combined challenges; levels 16–30 are bigger, vertical levels (ledges to jump between, moving platforms and lifts) that get harder level by level, ending with the Finale; levels 31–33 are built on the square sizes (each has a shortcut for a big and small pair, and a way for same-size squares). See `docs/levels.md` and `docs/audio.md` for design details.
 
 ## Test and checks
 
 ```sh
-npm test          # Node unit/integration tests, including scripted solutions for all 30 levels
+npm test          # Node unit/integration tests, including scripted solutions for all 33 levels, with every size choice
 npm run levels    # validate every level file with plain-word error messages
 npm run palette   # check palettes against contrast/color-blindness criteria
 ```

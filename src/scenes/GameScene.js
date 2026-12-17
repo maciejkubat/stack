@@ -26,6 +26,7 @@ import {
 } from '../input/controllerWatch.js';
 import { createJumpState, jumpParams } from '../gameplay/jump.js';
 import { liveDerived } from '../gameplay/liveTuning.js';
+import { playerSizes, sizeJumpParams, sizeMovementParams, spawnPositions } from '../gameplay/sizes.js';
 import { isCarrying, isOnPartner } from '../gameplay/stacking.js';
 import { measureFeel, movementParams } from '../gameplay/movement.js';
 import { updatePlayers } from '../gameplay/players.js';
@@ -106,6 +107,15 @@ export class GameScene extends Phaser.Scene {
       jump: liveDerived(JUMP, (s) => jumpParams(s, dt), warn('Jump')),
       wobble: liveDerived(WOBBLE, wobbleParams, warn('Wobble')),
     };
+    // Each player's size (US-2.5): chosen in the lobby (or ?sizes=equal,
+    // p1-big or p2-big), the same for every level. Each size has its own
+    // movement and jump settings, derived live from MOVEMENT and JUMP.
+    this.sizeModeId = params.get('sizes') || this.registry.get('sizes')?.mode || 'equal';
+    this.sizes = playerSizes(this.sizeModeId);
+    this.tuning.players = this.sizes.map((size, i) => ({
+      movement: liveDerived(MOVEMENT, (s) => sizeMovementParams(s, size), warn(`Player ${i + 1} movement`)),
+      jump: liveDerived(JUMP, (s) => sizeJumpParams(s, size, dt), warn(`Player ${i + 1} jump`)),
+    }));
 
     const jump = this.tuning.jump();
     this.world = new World({ tileMap, gravity: jump.gravity, maxFallSpeed: jump.maxFallSpeed });
@@ -324,8 +334,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   spawnPlayers() {
+    const starts = spawnPositions(this.level.spawns, this.sizes, this.level.tileMap.tileSize);
     this.level.spawns.forEach((spawn, i) => {
-      const body = this.world.addBody(createBody({ ...spawn, id: i + 1 }));
+      const size = this.sizes[i];
+      const body = this.world.addBody(createBody({ ...starts[i], w: size.w, h: size.h, id: i + 1 }));
+      body.wobbleScale = size.wobbleScale;
       this.playerBodies.push(body);
       this.jumpStates.push(createJumpState());
       this.dismountStates.push(createDismountState());
@@ -432,6 +445,8 @@ export class GameScene extends Phaser.Scene {
       pullState: this.pullStates[i],
       checkpointState: this.checkpointStates[i],
       wobbleState: this.wobbleStates[i],
+      movement: this.tuning.players[i].movement(),
+      jump: this.tuning.players[i].jump(),
     }));
   }
 
@@ -558,7 +573,8 @@ export class GameScene extends Phaser.Scene {
 
     this.playerLabels.forEach((label, i) => {
       const device = this.playerInput.slots.deviceFor(i);
-      label.setText(`P${i + 1}: ${device ? device.label : '(empty)'}`);
+      const size = this.sizeModeId === 'equal' ? '' : `  (${this.sizes[i].name})`;
+      label.setText(`P${i + 1}: ${device ? device.label : '(empty)'}${size}`);
     });
 
     this.debug.update({ delta: paused ? 0 : delta, steps, alpha });

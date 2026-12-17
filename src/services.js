@@ -10,6 +10,7 @@ import { LEVEL_ORDER } from './levels/progress.js';
 import { ProgressStore } from './levels/ProgressStore.js';
 import { SoundBoard } from './audio/sfx.js';
 import { MusicPlayer } from './audio/music.js';
+import { SizeStore } from './gameplay/sizes.js';
 
 // localStorage can be missing or throw (privacy settings); then the palette
 // choice just isn't remembered.
@@ -36,5 +37,6 @@ export function createServices() {
     progress: new ProgressStore(LEVEL_ORDER, storage),
     sound,
     music: new MusicPlayer({ getContext: () => sound.context() }),
+    sizes: new SizeStore(storage),
   };
 }

@@ -37,6 +37,7 @@ game.registry.set('palettes', services.palettes);
 game.registry.set('progress', services.progress);
 game.registry.set('sound', services.sound);
 game.registry.set('music', services.music);
+game.registry.set('sizes', services.sizes);
 // Unlock Web Audio and start the looping music on the first user gesture
 // (browsers block autoplay).
 const unlockAudio = () => {

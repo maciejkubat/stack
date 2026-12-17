@@ -191,11 +191,14 @@ test('a square with a checkpoint restarts there; each player starts from their o
   const world = new World({ tileMap: level.tileMap, gravity: 0, maxFallSpeed: 0 });
   const p1 = squareIn(world, 240, 300, 0); // its flag: column 2
   const p2 = squareIn(world, 384, 64, 1); // its flag: column 11
-  assert.deepEqual(respawnPoint(level, p1, [p1, p2]), level.checkpoints[0]);
+  assert.deepEqual(respawnPoint(level, p1, [p1, p2]), { x: level.checkpoints[0].x, y: level.checkpoints[0].y });
   assert.equal(handleFalls(level, [p1, p2], world, RESTART.fallMargin), 'respawned');
   assert.deepEqual([p1.body.x, p1.body.y], [64, 64]);
   p2.checkpointState.index = null;
   assert.deepEqual(respawnPoint(level, p2, [p1, p2]), level.spawns[1], "player 2's own start");
+  // A smaller square (US-2.5) stands centred on the tile's floor.
+  p2.body.w = p2.body.h = 24;
+  assert.deepEqual(respawnPoint(level, p2, [p1, p2]), { x: level.spawns[1].x + 4, y: level.spawns[1].y + 8 });
 });
 
 test('a death never resets the level, even before either square has reached a flag', () => {

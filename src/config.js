@@ -154,6 +154,27 @@ export const RESTART = {
   fallMargin: 32, // px
 };
 
+// Square sizes (US-2.5). In the lobby the pair chooses the same size (both
+// regular: the game as tuned) or different sizes, one big and one small. The
+// big square carries better (not slowed down by its partner, a 60 px hop that
+// carries its partner over a spike, and its rider wobbles less); the small one
+// jumps better (100 px: a 3-tile ledge alone, and 182 px boosted off the big
+// one: a 5-tile wall) and is a little faster, but carries worse. Sizes can't exceed a tile: 1-tile tunnels must still fit, so the big
+// square keeps the regular collider and the small one is 24 px.
+// Regular's carrying values come from MOVEMENT and JUMP (so live tuning applies).
+export const SIZES = {
+  regular: { name: 'regular', w: 32, h: 32, speedScale: 1, jumpScale: 1, carrySpeedScale: null, carryJumpScale: null, wobbleScale: 1 },
+  big: { name: 'big', w: 32, h: 32, speedScale: 1, jumpScale: 1, carrySpeedScale: 1, carryJumpScale: 0.75, wobbleScale: 0.6 },
+  small: { name: 'small', w: 24, h: 24, speedScale: 1.1, jumpScale: 1.25, carrySpeedScale: 0.6, carryJumpScale: 0.45, wobbleScale: 1.4 },
+};
+
+// The size choices in the lobby, cycled with left/right: player 1's size, player 2's.
+export const SIZE_MODES = [
+  { id: 'equal', sizes: ['regular', 'regular'], label: 'same size' },
+  { id: 'p1-big', sizes: ['big', 'small'], label: 'P1 big, P2 small' },
+  { id: 'p2-big', sizes: ['small', 'big'], label: 'P1 small, P2 big' },
+];
+
 // Lobby (US-3.1): once both players have joined, the game starts after this
 // countdown; either player can still leave to cancel it.
 export const LOBBY = {

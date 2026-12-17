@@ -72,7 +72,9 @@ export function updateWobble(body, state, params, dt) {
 
   const { omega, damping, kick } = params;
   // Semi-implicit Euler: the speed first, then the lean with the new speed.
-  state.rate += -kick * dv + (-omega * omega * state.lean - 2 * damping * omega * state.rate) * dt;
+  // A big carrier rocks its rider less, a small one more (US-2.5).
+  const k = kick * (partner.wobbleScale ?? 1);
+  state.rate += -k * dv + (-omega * omega * state.lean - 2 * damping * omega * state.rate) * dt;
   state.lean += state.rate * dt;
 
   if (Math.abs(state.lean) >= params.warnAt) {

@@ -163,7 +163,7 @@ Added later, on request: levels 16-30 (Ascent, Stepping Stones, Lift Off, Overha
 - [x] T-4.6.1 Build a grid screen showing the locked and unlocked levels.
 - [x] T-4.6.2 Launch the selected level and return to the grid.
 
-Notes: `LevelSelect` (`src/levels/LevelSelect.js`) holds the pure grid rules (5 × 3 cells, locked/open/completed, wrap left/right, launch only unlocked) and `LevelSelectScene` draws it, reachable from the title or lobby with L or by clicking the on-screen label. Arrow keys / A D / left stick or d-pad choose, jump / Enter / Space / click launches, and Esc / Backspace / gamepad Back or Start returns to where the grid was opened from. Completing or quitting a level launched from the grid returns to the grid with that level selected; progress unlocks the next level. With 30 levels the grid has pages of 15 (page label, arrows beside the grid, Q / E or Page Up / Page Down; left/right run on across pages). See docs/levels.md.
+Notes: `LevelSelect` (`src/levels/LevelSelect.js`) holds the pure grid rules (5 × 3 cells, locked/open/completed, wrap left/right, launch only unlocked) and `LevelSelectScene` draws it, reachable from the title or lobby with L or by clicking the on-screen label. Arrow keys / A D / left stick or d-pad choose, jump / Enter / Space / click launches, and Esc / Backspace / gamepad Back or Start returns to where the grid was opened from. Completing or quitting a level launched from the grid returns to the grid with that level selected; progress unlocks the next level. With 33 levels the grid has three pages of 15 (page label, arrows beside the grid, Q / E or Page Up / Page Down; left/right run on across pages). See docs/levels.md.
 
 ### US-5.2 Feedback
 - [x] T-5.2.1 Squash and stretch on jump and land.
@@ -198,9 +198,16 @@ Notes: see docs/completion.md. `src/gameplay/completion.js` tracks simulated lev
 ## Phase 4: Polish (P2)
 
 ### US-2.5 Differentiated square sizes
-- [ ] T-2.5.1 Add size as a per-player property (collider, speed, jump).
-- [ ] T-2.5.2 Add a size selection to the lobby, so the two players pick different sizes.
-- [ ] T-2.5.3 Rebalance the levels, and add levels that use sizes.
+- [x] T-2.5.1 Add size as a per-player property (collider, speed, jump).
+- [x] T-2.5.2 Add a size selection to the lobby, so the two players pick different sizes.
+- [x] T-2.5.3 Rebalance the levels, and add levels that use sizes.
+
+Notes: see docs/movement.md (Square sizes) and docs/levels.md.
+- **Sizes:** `SIZES` and `SIZE_MODES` are in `src/config.js`, the rules in `src/gameplay/sizes.js`. Each player gets its own collider (big 32 px, small 24 px: no bigger than a tile, so tunnels still fit), speed, jump and carrying settings. These are derived live from MOVEMENT and JUMP, with one shared gravity. Same size plays exactly as before.
+- **What changes:** the big square carries better: it isn't slowed by its partner, hops 60 px with it (over a spike), and its rider wobbles less. The small square jumps better: 100 px (a 3-tile ledge alone), and 182 px boosted off the big one (a 5-tile wall).
+- **Lobby:** a joined player's left/right cycles same size, P1 big / P2 small, or P1 small / P2 big. The choice is remembered between sessions (`SizeStore`), and the squares are drawn at their sizes in the lobby and in the game, where the labels read `(big)` / `(small)`.
+- **Rebalance:** every level's solution is played with every size choice without dying (`test/sizeLevels.test.js`, `test/progress.test.js`). No map needed changing; the scripted solutions were fixed to play the way a small square needs.
+- **New levels:** 31 Big and Small, 32 Who's on Top and 33 Heavy Lifting are built on the sizes. Each has a shortcut for a big and small pair, and a way for same-size squares.
 
 ### US-3.4 Controller disconnect
 - [x] T-3.4.1 Detect a gamepad disconnecting mid-level.

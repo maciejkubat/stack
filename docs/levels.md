@@ -57,7 +57,7 @@ New files in `levels/` are picked up automatically (`src/levels/index.js` bundle
 
 ## Level order and completing a level
 
-The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: 01 Move, 02 Stack, 03 Carry, 04 Dismount, 05 Swap, 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split, 11 Wobble, 12 Ferry, 13 Switchback, 14 Tower, 15 Crossroads, then levels 16-30 (below). Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order. Progress is saved between sessions by `ProgressStore`; the run resumes at the first uncompleted level.
+The run is the list `LEVEL_ORDER` in `src/levels/progress.js`: 01 Move, 02 Stack, 03 Carry, 04 Dismount, 05 Swap, 06 Spikes, 07 Platform, 08 Doors, 09 Gauntlet, 10 Split, 11 Wobble, 12 Ferry, 13 Switchback, 14 Tower, 15 Crossroads, then levels 16-30 and 31-33 (below). Every file in `levels/` is in the list (checked by `test/progress.test.js`), so each level is played in order. Progress is saved between sessions by `ProgressStore`; the run resumes at the first uncompleted level.
 
 - **In the exit:** a square counts as in when its center is inside the exit zone and it is standing (on the floor or on its partner), so jumping through the zone doesn't count. A stack standing in the exit counts as both in.
 - **Complete:** when both squares are in at once (`isLevelComplete`). The game freezes and shows the level-complete screen (US-6.3): the level name, `time: ...` and `restarts: ...`, and a prompt with the next level's name. Press jump (`W` / `↑` / gamepad A), pause (`Enter` / `Esc` / Start) or click to continue; the next level starts only after that confirmation.
@@ -220,9 +220,31 @@ Their scripted solutions are written as step-by-step plans in `test/planSolvers.
 
 Design rules the levels keep, found while building them: no stopping place right beside a spike or an edge; when rising, gaps of at most 2 tiles (3 is the physical limit, too tight to be fair); near hazards the players move one at a time; lifts are 3 tiles wide and stop a tile above their arrival ledge, so riders can step off before it sinks; nothing overhead in a jump's path.
 
+## Square sizes in the levels (US-2.5)
+
+The pair can pick same-size squares, or one big and one small (docs/movement.md). Every level can be solved with every choice. `test/sizeLevels.test.js` plays every level's scripted solution with P1 big / P2 small and with P1 small / P2 big, without dying; `test/progress.test.js` does the same with same-size squares.
+
+**Rebalancing levels 1-30:** no map needed changing. The big square keeps the regular collider and the regular jump, so nothing that fit before stops fitting. The small square jumps higher, so no gap or wall becomes impossible. The fixes were in the scripted solutions, which now play the way a small square needs:
+- A small square lets go of jump early when hopping spikes, or its higher, faster jump lands in the next spikes.
+- Stacked starts put the top square right on its partner.
+- On a lift, a small square stands centred in its slot, clear of its partner.
+- Near hazards the players cross one at a time. In 08 Doors and 09 Gauntlet a faster small square would otherwise catch up with its partner mid-hop and be knocked into the spikes.
+
+**Levels 31-33** are built on what sizes change. Each has a shortcut for a big and small pair that plays to its sizes, and a way for same-size squares (or the other way round). They come after the Finale, so saved progress carries on to them.
+
+| # | File | Name | Size | What it asks of the pair |
+|---|---|---|---|---|
+| 31 | `31-big-and-small.json` | Big and Small | 50 × 22 | A button on a ledge 3 tiles up opens the door. The small square hops up alone (100 px); a big or same-size square can't (80 px), so same-size squares boost. A button past the door lets the ledge-holder follow, then spikes and a 4-tile wall to boost and pull up, either way round. |
+| 32 | `32-whos-on-top.json` | Who's on Top | 52 × 24 | A 5-tile block with a button on top that opens a tunnel door at its base. Only the small square boosted off the big one gets up there (182 px; big on small 144, same size 152), and it opens the tunnel for its partner. The long way round, for every pair: a slow lift to a walkway, and a hop down onto the block. |
+| 33 | `33-heavy-lifting.json` | Heavy Lifting | 54 × 26 | Two lifts one tile wide, up cliffs too tall to climb. The bottom square carries its partner on, and the pair rides up stacked (or they take turns). Between the lifts there is a spike, and only the big square carries its partner over it in one hop. Other pairs split up, hop one at a time and stack again. |
+
+`test/sizeLevels.test.js` checks each rule in the level, against every takeoff point. In 31, the small square reaches the ledge alone and a big or same-size square never does. In 32, only small-on-big reaches the top of the block. In 33, the big carrier gets its rider over the spike, and a same-size or small carrier never does. With sizes, the scripted solutions of 32 and 33 take the shortcut and finish sooner than with same-size squares. Replaying them as key presses in the browser (31 P1 small, 32 P1 big and same size, 33 both ways round) completed on exactly the same step as in Node.
+
+Rules these levels add: a lift one tile wide sits in a hole one tile deep, flush with the floor at the bottom. The carrier walks on as it arrives: a lift waits for anything in its way, so nobody can wait over the hole. The scripted solutions in `test/planSolvers.js` choose their steps by size (`bySize`), and add `boostUp` (a boost without the pull-up), `stack` (climb on from either side) and `liftCarry`.
+
 ## Level select (US-4.6)
 
-Open the level grid from the title or lobby with **L** or by clicking the `level select: L` label. The grid (`src/scenes/LevelSelectScene.js`, rules in `src/levels/LevelSelect.js`) shows the levels in pages of 5 × 3, so 30 levels make two pages; the page shown is the one with the selected level, with `page 1 / 2` above the grid and arrows beside it:
+Open the level grid from the title or lobby with **L** or by clicking the `level select: L` label. The grid (`src/scenes/LevelSelectScene.js`, rules in `src/levels/LevelSelect.js`) shows the levels in pages of 5 × 3, so 33 levels make three pages (the third holds levels 31-33); the page shown is the one with the selected level, with `page 1 / 3` above the grid and arrows beside it:
 
 - **Locked** levels have a terrain-colored border, a padlock and a `locked` label; they can be highlighted but not launched.
 - **Unlocked** levels have an exit-colored border and `open`; **completed** levels also show a filled bar and `completed`.
@@ -230,4 +252,4 @@ Open the level grid from the title or lobby with **L** or by clicking the `level
 
 Controls: `← →` / `A D` or stick/d-pad left/right choose (wrapping through the whole list, so moving on from the last level of a page shows the next page); `Q` / `E`, `Page Up` / `Page Down` or clicking the arrows beside the grid change page, keeping the place on the grid; `S` / `↓` down moves a row; jump (`W`, `↑`, gamepad A) or `Enter` / `Space` / clicking an unlocked cell launches; `Esc` / `Backspace` / gamepad Back or Start returns to the title or lobby where the grid was opened; `C` or clicking the palette label changes palette. Launching fills any empty player slots with free keyboard halves without replacing assigned gamepads.
 
-Completing a level launched from the grid saves progress/unlocks the next level and shows the complete screen with a prompt to return to level select (US-6.3); quitting via the pause menu (US-6.2) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, pages (15 a page, moving on across a page, changing page, up and down staying on the page), locked launch refusal and slot filling. Browser check: `?levels` showed `page 1 / 2` with levels 1-15; `E` showed page 2 with levels 16-30; the left arrow went back; `→` from level 15 showed page 2 with level 16 selected.
+Completing a level launched from the grid saves progress/unlocks the next level and shows the complete screen with a prompt to return to level select (US-6.3); quitting via the pause menu (US-6.2) also returns to the grid. `?levels` in the URL opens the level select directly (development shortcut). `test/levelSelect.test.js` covers the grid states, selection/navigation, pages (15 a page, moving on across a page, changing page, up and down staying on the page), locked launch refusal and slot filling. Browser check: `?levels` showed `page 1 / 2` with levels 1-15; `E` showed page 2 with levels 16-30; the left arrow went back; `→` from level 15 showed page 2 with level 16 selected. With levels 31-33 added and levels 1-30 completed, the grid opened on `page 3 / 3` with level 31 open and 32-33 locked.

@@ -16,6 +16,7 @@
 import { createDismountState } from './dismount.js';
 import { createJumpState } from './jump.js';
 import { createPullState } from './pullUp.js';
+import { placeOnTile } from './sizes.js';
 
 /** Per-player checkpoint: an index into level.checkpoints, or null for none yet. */
 export function createCheckpointState() {
@@ -116,8 +117,9 @@ export function respawn(player, point, players, world) {
  */
 export function respawnPoint(level, player, players) {
   const index = player.checkpointState.index;
-  if (index !== null) return level.checkpoints[index];
-  return level.spawns[players.indexOf(player)];
+  const tile = index !== null ? level.checkpoints[index] : level.spawns[players.indexOf(player)];
+  // A smaller square (US-2.5) stands centred on the tile's floor.
+  return placeOnTile(tile, player.body, level.tileMap.tileSize);
 }
 
 /** Respawn the killed squares, each at its own respawn point (`respawnPoint`). */

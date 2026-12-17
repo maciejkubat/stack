@@ -20,24 +20,38 @@ import {
 } from '../src/gameplay/hazards.js';
 import { createBody } from '../src/physics/Body.js';
 import { World } from '../src/physics/World.js';
+import { playerSizes, sizeJumpParams, sizeMovementParams, spawnPositions } from '../src/gameplay/sizes.js';
 import { readLevelFile, loadLevelFile } from './levelFiles.js';
 
 export const DT = 1 / PHYSICS.stepHz;
 export const TS = PHYSICS.tileSize;
+/**
+ * Steps a small square (US-2.5) holds jump for a spike hop: released then, its
+ * jump is cut to about 81 px high, like a regular square's full jump.
+ */
+export const SMALL_HOP_HOLD = 4;
 
 /**
  * Simulates a loaded level (with its hazards, checkpoints, spikes and doors)
  * for both players with the game's control and physics. `script(step, bodies,
- * ctx)` returns one input per player.
+ * ctx)` returns one input per player. `sizes`: the size mode (US-2.5), as in
+ * the game: 'equal' (default), 'p1-big' or 'p2-big'.
  */
-export function simulateLevel(level, script, steps = 900) {
+export function simulateLevel(level, script, steps = 900, { sizes = 'equal' } = {}) {
   const jump = jumpParams(JUMP, DT);
   const movement = movementParams(MOVEMENT);
   const wobble = wobbleParams(WOBBLE);
   const world = new World({ tileMap: level.tileMap, gravity: jump.gravity, maxFallSpeed: jump.maxFallSpeed });
   const hazards = createHazards(level, world);
-  const bodies = level.spawns.map((s, i) => world.addBody(createBody({ ...s, id: i + 1 })));
-  const players = bodies.map((body) => ({
+  const profiles = playerSizes(sizes);
+  const starts = spawnPositions(level.spawns, profiles, TS);
+  const bodies = level.spawns.map((s, i) => {
+    const size = profiles[i];
+    const body = world.addBody(createBody({ ...starts[i], w: size.w, h: size.h, id: i + 1 }));
+    body.wobbleScale = size.wobbleScale;
+    return body;
+  });
+  const players = bodies.map((body, i) => ({
     body,
     actions: new ActionState(),
     jumpState: createJumpState(),
@@ -45,6 +59,8 @@ export function simulateLevel(level, script, steps = 900) {
     pullState: createPullState(),
     checkpointState: createCheckpointState(),
     wobbleState: createWobbleState(),
+    movement: sizeMovementParams(MOVEMENT, profiles[i]),
+    jump: sizeJumpParams(JUMP, profiles[i], DT),
   }));
   const history = [];
   const events = [];
@@ -95,9 +111,9 @@ export function simulateLevel(level, script, steps = 900) {
 }
 
 /** Plays a level from its spawns with a per-step script. */
-export function runLevel(name, script, steps = 900) {
+export function runLevel(name, script, steps = 900, options = {}) {
   const level = loadLevelFile(name);
-  const result = simulateLevel(level, script, steps);
+  const result = simulateLevel(level, script, steps, options);
   return { ...result, level };
 }
 
@@ -141,9 +157,13 @@ export class Runner {
       const front = body.x + body.w;
       for (const o of obstacles) {
         if (o.x + o.width <= body.x + 1) continue;
-        if (o.x > front) {
+        // Ahead, or already touching it (landing right against a partner).
+        if (o.x >= front - 1) {
           if (o.x - front <= this.lead) {
-            this.jumpHold = this.hold;
+            // A small square (US-2.5) jumps higher and runs faster: it lets go
+            // of jump early, for a hop like a regular square's, or it would
+            // land in the next spikes.
+            this.jumpHold = body.w < TS ? Math.min(this.hold, SMALL_HOP_HOLD) : this.hold;
             jump = true;
           }
           break;
@@ -224,14 +244,14 @@ export function makeBoostPull(level, { wallX, ledgeY, bottomStart, bottomJump, t
         return setInputs({}, { moveX: mx });
       }
       case 'mount': {
-        const mx = toward(t, b.x - TS - 2, 1);
+        const mx = toward(t, b.x - t.w - 2, 1);
         if (mx === 0 && Math.abs(t.vx) < 1) set('climb');
         return setInputs({ moveX: mx }, {});
       }
       case 'climb':
         if (t.groundBody === b && t.onGround) set('settle');
         return setInputs(
-          { jump: true, moveX: t.y + TS < b.y ? toward(t, b.x, 2) : 0 },
+          { jump: true, moveX: t.y + t.h < b.y ? toward(t, b.x, 2) : 0 },
           {},
         );
       case 'settle': {
@@ -240,7 +260,7 @@ export function makeBoostPull(level, { wallX, ledgeY, bottomStart, bottomJump, t
         return setInputs({ moveX: mx }, {});
       }
       case 'boost':
-        if (t.onGround && !t.groundBody && t.y === ledgeY) set('position');
+        if (t.onGround && !t.groundBody && t.y + t.h === ledgeY + TS) set('position');
         return setInputs({ jump: true, moveX: 1 }, {});
       case 'position': {
         const target = wallX + TS + 4;
@@ -249,7 +269,7 @@ export function makeBoostPull(level, { wallX, ledgeY, bottomStart, bottomJump, t
         return setInputs({ moveX: mx }, {});
       }
       case 'pull':
-        if (b.onGround && b.y === ledgeY) set('exit');
+        if (b.onGround && b.y + b.h === ledgeY + TS) set('exit');
         return setInputs({ down: true }, bottomJump(b));
       default:
         return walkIntoExit(level, bodies);
@@ -366,8 +386,9 @@ export function makeVerticalCrosser(def, { leftTargets, offsets = [0, TS], endTo
         return [{ moveX: toward(p1, leftTargets[0], 2) }, { moveX: toward(p2, leftTargets[1], 2) }];
       }
       if (phase === 'board') {
-        const t1 = platform.x + offsets[0];
-        const t2 = platform.x + offsets[1];
+        // Each square centred in its tile-wide slot (a small one clear of its partner).
+        const t1 = platform.x + offsets[0] + (TS - p1.w) / 2;
+        const t2 = platform.x + offsets[1] + (TS - p2.w) / 2;
         const on1 = p1.groundBody === platform;
         const on2 = p2.groundBody === platform;
         if (on1 && on2 && Math.abs(p1.x - t1) <= 3 && Math.abs(p2.x - t2) <= 3) {

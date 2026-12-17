@@ -14,6 +14,7 @@ import { updatePlayers } from '../src/gameplay/players.js';
 import { TileMap } from '../src/physics/TileMap.js';
 import { World } from '../src/physics/World.js';
 import { createBody } from '../src/physics/Body.js';
+import { sizeJumpParams, sizeMovementParams, spawnPositions } from '../src/gameplay/sizes.js';
 
 export const DT = 1 / PHYSICS.stepHz;
 export const TS = PHYSICS.tileSize;
@@ -32,7 +33,7 @@ export const TS = PHYSICS.tileSize;
  * @returns {{ world, bodies, states, players, history: { x, y, vx, vy, onGround, groundBody, rider, groundWasPartner, dismounting, pulled }[][] }}
  *   history[step][player]; groundBody / rider are body indices, or null
  */
-export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { afterStep = null, wobble = null, events = null } = {}) {
+export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { afterStep = null, wobble = null, events = null, sizes = null } = {}) {
   const p = jumpParams(jumpFeel, DT);
   const m = movementParams(MOVEMENT);
   const world = new World({
@@ -40,8 +41,16 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { af
     gravity: p.gravity,
     maxFallSpeed: p.maxFallSpeed,
   });
-  const bodies = starts.map((s, i) => world.addBody(createBody({ ...s, id: i + 1 })));
-  const players = bodies.map((body) => ({
+  // sizes (US-2.5): a size profile per player (starts are then tile top-lefts).
+  const placed = sizes ? spawnPositions(starts, sizes, TS) : starts;
+  const bodies = starts.map((s, i) => {
+    const size = sizes ? sizes[i] : null;
+    const at = size ? { ...placed[i], w: size.w, h: size.h } : s;
+    const body = world.addBody(createBody({ ...at, id: i + 1 }));
+    if (size) body.wobbleScale = size.wobbleScale;
+    return body;
+  });
+  const players = bodies.map((body, i) => ({
     body,
     actions: new ActionState(),
     jumpState: createJumpState(),
@@ -49,6 +58,7 @@ export function simulatePair(lines, starts, script, steps, jumpFeel = JUMP, { af
     pullState: createPullState(),
     checkpointState: createCheckpointState(),
     wobbleState: createWobbleState(),
+    ...(sizes ? { movement: sizeMovementParams(MOVEMENT, sizes[i]), jump: sizeJumpParams(jumpFeel, sizes[i], DT) } : {}),
   }));
   const history = [];
 

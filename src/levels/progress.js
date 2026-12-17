@@ -42,6 +42,9 @@ export const LEVEL_ORDER = Object.freeze([
   '28-freight',
   '29-summit',
   '30-finale',
+  '31-big-and-small',
+  '32-whos-on-top',
+  '33-heavy-lifting',
 ]);
 
 /** The level after `name` in LEVEL_ORDER, or null after the last (or for one not in it). */
