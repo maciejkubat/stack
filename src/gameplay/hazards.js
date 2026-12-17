@@ -3,7 +3,7 @@
 // Pure JS (no Phaser) so it can be unit tested in Node.
 //
 // - Spikes kill a square that touches them: it respawns at its checkpoint, or
-//   the level resets if it has none, just like falling out of the level.
+//   at its starting point if it has none, just like falling out of the level.
 // - Moving platforms are kinematic physics bodies that travel back and forth
 //   between two tile points and carry the squares standing on top.
 // - Pressure buttons are floor tiles; while a square stands on one (or any
@@ -12,7 +12,7 @@
 
 import { createBody } from '../physics/Body.js';
 import { overlaps } from '../physics/World.js';
-import { hasFallenOut, respawn } from './respawn.js';
+import { hasFallenOut, respawnAll } from './respawn.js';
 
 /** Body ids for moving platforms, kept apart from the players' ids (1, 2). */
 export const PLATFORM_ID_BASE = 101;
@@ -172,16 +172,14 @@ export function afterWorldStep(hazards) {
 }
 
 /**
- * Fall out or touch spikes: a square with a checkpoint respawns there; one
- * without resets the level for both. Call after World.step.
- * @returns {'reset' | 'respawned' | null}
+ * Fall out or touch spikes: the square respawns at its checkpoint, or at its
+ * starting point if it has none; its partner is not moved. Call after World.step.
+ * @returns {'respawned' | null}
  */
 export function handleHazards(level, players, world, margin) {
   const killed = players.filter(
     (p) => hasFallenOut(p.body, world.tileMap, margin) || hitsSpikes(level, p.body),
   );
   if (killed.length === 0) return null;
-  if (killed.some((p) => p.checkpointState.index === null)) return 'reset';
-  for (const p of killed) respawn(p, level.checkpoints[p.checkpointState.index], players, world);
-  return 'respawned';
+  return respawnAll(level, killed, players, world);
 }

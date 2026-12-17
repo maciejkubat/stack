@@ -70,8 +70,8 @@ Saving progress is T-4.3.5; the full level-complete screen is US-6.3 (see docs/c
 The code is in `src/gameplay/restart.js` and `src/gameplay/respawn.js`, and the settings in `RESTART` in `src/config.js`.
 
 - **Restart:** either player holds their restart button (R, Backspace, or Back) for 0.5 s (`RESTART.holdTime`) and the level resets: both squares back at their spawns, checkpoints forgotten. A tap does nothing, so a stray press can't wipe out the pair's progress. After a restart the button must be let go before it counts again, so holding on doesn't restart over and over. If both hold, it restarts once.
-- **Checkpoints are per square:** a square standing at a flag (on the ground, touching its tile) makes it *its* checkpoint, the last one it stood at. Jumping past a flag doesn't count. Per square, so a square can't skip a challenge by respawning at a flag only its partner has reached.
-- **Falling out:** a square whose top is 32 px below the bottom of the map (`RESTART.fallMargin`) has fallen out. It respawns at its checkpoint, standing still. If it hasn't reached one yet, the level resets for both, which is always a safe place to start again from.
+- **Checkpoints:** a square standing at a flag (on the ground, touching its tile) makes it *its* checkpoint, the last one it stood at. Jumping past a flag doesn't count.
+- **Falling out:** a square whose top is 32 px below the bottom of the map (`RESTART.fallMargin`) has fallen out. It respawns at its own checkpoint, standing still, or at its own starting point if it hasn't reached a flag yet. Only the square that died moves: its partner keeps its place and its checkpoint, and a death never resets the level (holding restart does). (At first a square without a flag of its own reset the level for both, which threw away the partner's progress; then, briefly, it respawned at its partner's flag, somewhere it had never been. Both were changed on request.)
 - **Where it respawns:** on the flag's tile. If the partner is standing there, on top of the partner; if that is blocked too, beside the flag, else the first free spot above it.
 
 Place checkpoints where both squares will pass, after a part of the level you wouldn't want to replay. Level 06 Spikes has checkpoints between its spikes; 09 Gauntlet and 12–15 use them after hazards and platforms.
@@ -80,7 +80,7 @@ Place checkpoints where both squares will pass, after a part of the level you wo
 
 Full details are in [hazards.md](hazards.md). In a level file:
 
-- **Spikes:** put `^` in the map. They are empty tiles with a hazard: a square that overlaps one dies exactly like falling out (respawns at its own checkpoint, or resets the level if it has none).
+- **Spikes:** put `^` in the map. They are empty tiles with a hazard: a square that overlaps one dies exactly like falling out (respawns at its own checkpoint, or its own starting point if it has none).
 - **Pressure buttons and doors:** put `B` for a button (in an empty tile directly above `#`) and `D` for a door tile. Doors are solid until any button has a grounded square standing on it. With two buttons (one either side of a door, for example), either one holds the doors open; this lets the pair split up: one holds a button while the other goes through, then the second holds a button on the far side. A door stays open while a square overlaps its tile, so it never closes on a player.
 - **Moving platforms:** add a `platforms` list. Each platform is `{ "x": col, "y": row, "w": tilesWide, "dx": tilesRight, "dy": tilesDown, "period": seconds }`, with optional `"phase": 0..1`. It starts at the top-left tile `(x, y)`, moves back and forth to `(x + dx, y + dy)`, and takes `period` seconds for one full round trip. It eases in and out at both ends, carries whole stacks standing on it, and counts as ground but not as a partner (normal jump height, no wobble). If a square stands in its way, the platform waits rather than overlapping it.
 
@@ -88,7 +88,7 @@ Levels 06–10 teach the hazards and doors: `06-spikes`, `07-platform`, `08-door
 
 ### Checks
 
-`test/restart.test.js` covers the hold: the exact step it fires on, either player, a tap or early release doing nothing, no repeat while held on, and one restart when both hold. `test/respawn.test.js` runs the real physics: a square falling after standing at a flag respawns there standing still, one that never reached a flag resets the level (also in 07-platform), only standing at a flag counts, the last flag wins, each square has its own, respawning on top of or beside a partner, both falling at once, and links with the partner (drop-off, pull-up, pass-through) undone.
+`test/restart.test.js` covers the hold: the exact step it fires on, either player, a tap or early release doing nothing, no repeat while held on, and one restart when both hold. `test/respawn.test.js` runs the real physics: a square falling after standing at a flag respawns there standing still, one that never reached a flag restarts from its own starting point while its partner stays put (also in 07-platform), never at its partner's flag, and a death never resets the level, only standing at a flag counts, the last flag wins, each square has its own, respawning on top of or beside a partner, both falling at once, and links with the partner (drop-off, pull-up, pass-through) undone.
 
 Browser checks, with real key presses, confirmed the restart bar/hold timing, checkpoint flags raising in player colors, respawning at the flag, and a fall before any checkpoint resetting the level.
 

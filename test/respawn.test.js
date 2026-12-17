@@ -13,9 +13,11 @@ import {
   createCheckpointState,
   handleFalls,
   hasFallenOut,
+  respawnPoint,
   respawnSpot,
   updateCheckpoints,
 } from '../src/gameplay/respawn.js';
+import { handleHazards } from '../src/gameplay/hazards.js';
 import { readLevelFile } from './levelFiles.js';
 import { overlapping, simulatePair } from './pairSim.js';
 
@@ -61,16 +63,19 @@ test('a square that falls into a pit after standing at a flag respawns there, st
   for (const s of history) assert.equal(overlapping(s), false);
 });
 
-test('a square that falls without having reached a checkpoint resets the level', () => {
+test('a square that falls without having reached a checkpoint restarts from its own starting point', () => {
   const { results, players } = play(pitRows(ROW_SKIP_FLAG), (i) => [{ moveX: i < 40 ? 1 : 0 }, {}], 200);
-  assert.ok(results.length > 0 && results.every((r) => r[1] === 'reset'));
+  assert.ok(results.length > 0 && results.every((r) => r[1] === 'respawned'));
   assert.equal(players[0].checkpointState.index, null, 'walking away from a flag never touched it');
+  const [p1, p2] = players.map((p) => p.body);
+  assert.deepEqual([p1.x, p1.y, p1.onGround], [192, 192, true], 'back at its start (column 6)');
+  assert.deepEqual([p2.x, p2.y], [32, 192], 'the partner was not moved');
 });
 
-test('in 07-platform (a pit before any checkpoint), walking into the pit resets the level', () => {
+test('in 07-platform (a pit before any checkpoint), walking into the pit restarts from the start, alone', () => {
   const { results } = play(readLevelFile('07-platform').map, () => [{}, { moveX: 1 }], 240);
   assert.ok(results.length > 0, 'fell out');
-  assert.equal(results[0][1], 'reset');
+  assert.equal(results[0][1], 'respawned');
 });
 
 test('only standing at a flag counts, not jumping past it', () => {
@@ -156,6 +161,61 @@ test('respawning undoes links with the partner and clears per-player states', ()
   assert.equal(partner.dismountState.active, false);
   assert.equal(partner.pullState.active, false);
   assert.equal(partner.body.gravityScale, 1);
+});
+
+/** A player for the respawn helpers: a body at (x, y) and a checkpoint index (or null). */
+function squareIn(world, x, y, index) {
+  return {
+    body: world.addBody(createBody({ x, y })),
+    checkpointState: { index },
+    jumpState: createJumpState(),
+    dismountState: createDismountState(),
+    pullState: createPullState(),
+  };
+}
+
+test("a square with no checkpoint of its own restarts from its own starting point, not its partner's flag", () => {
+  const level = pitLevel(ROW_PAST_FLAG); // spawns: player 1 at column 1, player 2 at column 3
+  const world = new World({ tileMap: level.tileMap, gravity: 0, maxFallSpeed: 0 });
+  const fallen = squareIn(world, 240, 300, null); // player 1, fell into the pit before any flag
+  const partner = squareIn(world, 320, 192, 0); // player 2, reached the flag, now further on
+  assert.equal(handleFalls(level, [fallen, partner], world, RESTART.fallMargin), 'respawned');
+  assert.deepEqual([fallen.body.x, fallen.body.y], [32, 192], "at player 1's start");
+  assert.equal(fallen.checkpointState.index, null, 'still no checkpoint of its own');
+  assert.deepEqual([partner.body.x, partner.body.y], [320, 192], 'the partner stays where it is');
+  assert.equal(partner.checkpointState.index, 0, 'and keeps its checkpoint');
+});
+
+test('a square with a checkpoint restarts there; each player starts from their own start', () => {
+  const level = loadLevel({ name: 'Two flags', map: ['##############', '#............#', '#1C2.......C.#', '#######...####'] });
+  const world = new World({ tileMap: level.tileMap, gravity: 0, maxFallSpeed: 0 });
+  const p1 = squareIn(world, 240, 300, 0); // its flag: column 2
+  const p2 = squareIn(world, 384, 64, 1); // its flag: column 11
+  assert.deepEqual(respawnPoint(level, p1, [p1, p2]), level.checkpoints[0]);
+  assert.equal(handleFalls(level, [p1, p2], world, RESTART.fallMargin), 'respawned');
+  assert.deepEqual([p1.body.x, p1.body.y], [64, 64]);
+  p2.checkpointState.index = null;
+  assert.deepEqual(respawnPoint(level, p2, [p1, p2]), level.spawns[1], "player 2's own start");
+});
+
+test('a death never resets the level, even before either square has reached a flag', () => {
+  const level = pitLevel(ROW_PAST_FLAG);
+  const world = new World({ tileMap: level.tileMap, gravity: 0, maxFallSpeed: 0 });
+  const fallen = squareIn(world, 240, 300, null);
+  const partner = squareIn(world, 320, 192, null);
+  assert.equal(handleFalls(level, [fallen, partner], world, RESTART.fallMargin), 'respawned');
+  assert.deepEqual([fallen.body.x, fallen.body.y], [32, 192]);
+  assert.deepEqual([partner.body.x, partner.body.y], [320, 192], 'the partner keeps its place');
+});
+
+test('spikes too: a square with no checkpoint of its own restarts from its own start', () => {
+  const level = loadLevel({ name: 'Spikes', map: ['##########', '#........#', '#1.2^.C..#', '##########'] });
+  const world = new World({ tileMap: level.tileMap, gravity: 0, maxFallSpeed: 0 });
+  const spiked = squareIn(world, 128, 64, null); // player 1, on the spike
+  const partner = squareIn(world, 256, 64, 0); // player 2, past it, has the flag
+  assert.equal(handleHazards(level, [spiked, partner], world, RESTART.fallMargin), 'respawned');
+  assert.deepEqual([spiked.body.x, spiked.body.y], [32, 64]);
+  assert.deepEqual([partner.body.x, partner.body.y], [256, 64]);
 });
 
 test('falling out means the top is fallMargin below the map bottom', () => {

@@ -287,12 +287,11 @@ export class GameScene extends Phaser.Scene {
     afterWorldStep(this.hazards);
     // Checkpoints and falling out (US-4.4).
     if (updateCheckpoints(this.level, players)) this.markersView.setCheckpoints(this.checkpointStates);
-    // Falling out or touching spikes (US-4.4, US-4.5): respawn or reset.
-    // A death with no checkpoint resets the level (counted by resetLevel); a
-    // death after a checkpoint restarts from it, which counts as a restart too.
-    const hazard = handleHazards(this.level, players, this.world, RESTART.fallMargin);
-    if (hazard === 'reset') this.pendingReset = true;
-    else if (hazard === 'respawned') countRestart(this.levelStats);
+    // Falling out or touching spikes (US-4.4, US-4.5): the square that died
+    // restarts from its checkpoint or its starting point; that counts as a restart.
+    if (handleHazards(this.level, players, this.world, RESTART.fallMargin) === 'respawned') {
+      countRestart(this.levelStats);
+    }
     // Feedback (US-5.2): squash/stretch, sounds and fall-off shake.
     const feedbackEvents = collectFeedbackEvents(this.feedback, players, stepEvents);
     this.applyFeedback(feedbackEvents, dt);

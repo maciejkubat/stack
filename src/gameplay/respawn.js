@@ -1,13 +1,15 @@
 // Falling out of the level, and checkpoints (US-4.4).
 //
 // Each square has its own checkpoint: the last checkpoint flag it stood at.
-// A square that falls out of the bottom of the level respawns at its
-// checkpoint. One that hasn't reached a checkpoint yet resets the level for
-// both, which is always a safe place to start again from.
+// A square that dies (falls out of the level, or touches spikes) respawns at
+// its own checkpoint, or at its own starting point if it hasn't reached a
+// flag yet. Only the square that died moves: its partner keeps its place and
+// its checkpoint, and the level is never reset by a death (holding restart
+// still restarts the whole level).
 //
-// Checkpoints are per square so that a square can't skip a challenge by
-// respawning at a flag only its partner has reached (in a level like The
-// Gap, the first across would otherwise bring the other over for free).
+// (Before: a square without a flag of its own reset the level for both, which
+// threw away the partner's progress; then, briefly, it respawned at its
+// partner's flag, which put it somewhere it had never been.)
 //
 // Pure JS (no Phaser) so it can be unit tested in Node.
 
@@ -108,16 +110,30 @@ export function respawn(player, point, players, world) {
 }
 
 /**
+ * Where a dying square respawns: its own last checkpoint, else its own
+ * starting point (`players` is in player order, matching level.spawns).
+ * @returns {{ x: number, y: number }} px
+ */
+export function respawnPoint(level, player, players) {
+  const index = player.checkpointState.index;
+  if (index !== null) return level.checkpoints[index];
+  return level.spawns[players.indexOf(player)];
+}
+
+/** Respawn the killed squares, each at its own respawn point (`respawnPoint`). */
+export function respawnAll(level, killed, players, world) {
+  for (const p of killed) respawn(p, respawnPoint(level, p, players), players, world);
+  return 'respawned';
+}
+
+/**
  * Deal with squares that have fallen out of the level. Call after
  * `World.step`.
- * @returns {'reset' | 'respawned' | null} 'reset': the level must be reset
- *   (a fallen square has no checkpoint); 'respawned': fallen squares were put
- *   back at their checkpoints; null: nobody fell
+ * @returns {'respawned' | null} 'respawned': fallen squares were put back at
+ *   their checkpoint (or starting point); null: nobody fell
  */
 export function handleFalls(level, players, world, margin) {
   const fallen = players.filter((p) => hasFallenOut(p.body, world.tileMap, margin));
   if (fallen.length === 0) return null;
-  if (fallen.some((p) => p.checkpointState.index === null)) return 'reset';
-  for (const p of fallen) respawn(p, level.checkpoints[p.checkpointState.index], players, world);
-  return 'respawned';
+  return respawnAll(level, fallen, players, world);
 }

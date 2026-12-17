@@ -7,7 +7,7 @@ The summary shown after both squares stand in the exit: time taken, restart coun
 Each level starts with `{ time: 0, restarts: 0, finished: false }` from `createLevelStats()`.
 
 - **time:** `tickLevelStats(stats, dt)` adds one fixed-step `dt` on every simulated step. Paused time does not count (the loop does not step while the pause menu is open), and the timer freezes with `finishLevelStats` when the exit is reached. Restarting continues the same timer (total time for the level, including retries).
-- **restarts:** every restart counts. `countRestart` runs in `GameScene.resetLevel` (hold-to-restart, pause menu Restart, and a death with no checkpoint, which resets the level) and when a death after a checkpoint restarts the squares from it. Checkpoint respawns used to be left out; with checkpoints in most levels from 16 on, most deaths are respawns, so the screen kept showing `restarts: 0`.
+- **restarts:** every restart counts. `countRestart` runs in `GameScene.resetLevel` (hold-to-restart, pause menu Restart) and whenever a square dies and restarts from its checkpoint or its starting point. Checkpoint respawns used to be left out; with checkpoints in most levels from 16 on, most deaths are respawns, so the screen kept showing `restarts: 0`.
 
 `formatTime(seconds)` shows `12.3 s` under a minute and `1:05.2` after.
 

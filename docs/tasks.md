@@ -105,7 +105,7 @@ Notes: done together with drawing the exit as a door and checkpoints as flags. W
 - [x] T-4.4.3 Kill zone for falling below the level, with respawn.
 - [x] T-4.4.4 Checkpoint tiles that save the respawn point.
 
-Notes: restart is a 0.5 s hold; the reset itself happens within the frame (485 ms from key down to reset in the browser). Checkpoints are per square, so neither can skip a challenge by respawning at a flag only the other reached; a square that falls before reaching any flag resets the level, as the story allows. Levels are now validated to have each checkpoint standing on a solid tile. Added the Pits level to try it (since moved to the start of the run).
+Notes: restart is a 0.5 s hold; the reset itself happens within the frame (485 ms from key down to reset in the browser). Checkpoints are per square: a square that dies respawns at its own checkpoint, or at its own starting point if it has none, and only that square moves; a death never resets the level. (At first a death before any flag reset the level, throwing away the partner's progress; changed on request.) Levels are now validated to have each checkpoint standing on a solid tile. Added the Pits level to try it (since moved to the start of the run).
 
 ### US-5.3 Camera
 - [x] T-5.3.1 Compute a bounding box around both squares.

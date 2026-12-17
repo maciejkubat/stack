@@ -97,7 +97,7 @@ test('T-4.5.1: touching a spike kills the square; it respawns at its checkpoint'
   assert.deepEqual([p2.x, p2.y], [3 * TS, 3 * TS], 'stays there, clear of the spikes');
 });
 
-test('T-4.5.1: a square that hits spikes before any checkpoint resets the level', () => {
+test('T-4.5.1: a square that hits spikes before any checkpoint restarts from its starting point', () => {
   const noCheckpoint = {
     name: 'Spikes',
     map: ['###########', '#.........#', '#.........#', '#12..^..EE#', '###########'],
@@ -105,7 +105,7 @@ test('T-4.5.1: a square that hits spikes before any checkpoint resets the level'
   const sim = makeSim(loadLevel(noCheckpoint), [{ x: TS, y: 3 * TS }, { x: 2 * TS, y: 3 * TS }]);
   let outcome = null;
   for (let i = 0; i < 200 && !outcome; i++) outcome = sim.step([{}, { moveX: 1 }]);
-  assert.equal(outcome, 'reset');
+  assert.equal(outcome, 'respawned');
 });
 
 test('T-4.5.1: spikes kill on overlap, not when only touching the edge or jumping clear above', () => {

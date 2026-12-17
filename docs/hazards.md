@@ -30,7 +30,7 @@ Validation requires integer tile coordinates, `w >= 1`, `period > 0`, `phase` in
 
 ### Spikes (T-4.5.1)
 
-A square whose physics box overlaps a spike tile by more than the overlap epsilon dies. This uses the same rule as falling out of the level (US-4.4): a square with a checkpoint respawns at its own checkpoint standing still; a square with no checkpoint resets the level for both. Touching only the tile edge, or being clear above it, is safe. `handleHazards` replaces `handleFalls` in the game scene and checks both falls and spikes.
+A square whose physics box overlaps a spike tile by more than the overlap epsilon dies. This uses the same rule as falling out of the level (US-4.4): the square respawns standing still at its own checkpoint, or at its own starting point if it has none; its partner is not moved, and the level is not reset. Touching only the tile edge, or being clear above it, is safe. `handleHazards` replaces `handleFalls` in the game scene and checks both falls and spikes.
 
 ### Moving platforms (T-4.5.2)
 
